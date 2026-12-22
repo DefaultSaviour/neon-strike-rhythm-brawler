@@ -303,8 +303,10 @@ def stallion():
     both = dict(skins=FAIR, cloth=BOOTS, warm=[])
     flat('stallion', src='detailed.jpg', out_name='sheet', brown=[[(885, 486), (932, 486), (925, 544), (905, 540), (885, 516)], [(826, 550), (852, 565), (852, 600), (826, 600)], [(975, 440), (1110, 440), (1110, 488), (975, 488)]],
          red_in=[[(0, 700), (300, 700), (300, 960), (0, 960)], [(1450, 700), (1792, 700), (1792, 960), (1450, 960)], [(960, 570), (1080, 570), (1080, 640), (960, 640)]], **both)
-    # (his leg beside him, a fifth thinner: his thighs were too thick)
-    beside('stallion', 'sheet', (470, 560, 770, 1090), (0.8, 1))
+    # (his thigh and his shin beside him, from Gemini's sheet of loose parts: round at the hip and the knee)
+    flat('stallion', src='leg-parts.jpg', out_name='leg-parts', **both)
+    beside('stallion', 'leg-parts', (85, 145, 405, 815), 0.5)
+    beside('stallion', 'leg-parts', (420, 370, 815, 1055), 0.45)
     flat('stallion', src='top-body.jpg', out_name='top-flat-body', full=True, **both)
     flat('stallion', src='top-angry.jpg', out_name='top-flat-head', full=True, brown=[[(780, 280), (1170, 280), (1170, 520), (1110, 520), (960, 500), (950, 560), (905, 552), (900, 510), (870, 498), (842, 505), (836, 560), (850, 600), (780, 620)]], **both)
     flat('stallion', src='top-limbs-shaded.jpg', out_name='top-flat-limbs', full=True, **both)
