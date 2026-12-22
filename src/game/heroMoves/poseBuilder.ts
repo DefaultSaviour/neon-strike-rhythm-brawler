@@ -174,6 +174,7 @@ export function keyToPlayerPose(key: MoveKey): SkeletonPose {
   const pose = playerPoseFromEnemyPose(key.pose);
   delete pose.scarf;
   if (key.prop) pose.prop = key.prop;
+  if (key.twoHands) pose.twoHands = key.twoHands;
   if (key.trail) pose.bladeSlash = key.trail;
   // The flash only shows while the bullet streak does.
   if (key.shot && key.trail) pose.shot = key.shot;

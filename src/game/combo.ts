@@ -77,7 +77,9 @@ export function comboFrame(
       // A hit's trail fades out near the end of its travel, unless a hold follows: then it stays
       // on through the travel and the hold, so the effect never blinks off and back on.
       const showTrail = t < TRAIL_SHOWN_FOR || keys[i].hold || keys[i + 1]?.hold;
-      const pose = keyToPlayerPose({ ...keys[i], pose: blended, trail: showTrail ? keys[i].trail : undefined });
+      const grip = keys[i - 1].twoHands ?? 0;
+      const twoHands = grip + ((keys[i].twoHands ?? 0) - grip) * easeOutCubic(t);
+      const pose = keyToPlayerPose({ ...keys[i], pose: blended, twoHands, trail: showTrail ? keys[i].trail : undefined });
       return { pose: orient(pose), lungeX: lunge, active: !!pose.bladeSlash };
     }
     e -= d;

@@ -868,6 +868,7 @@ export function getOrientedPose(pose: SkeletonPose, direction: 'left' | 'right')
     rightFoot: mirrorX(pose.leftFoot),
     scarf: pose.scarf ? pose.scarf.map(mirrorX) : undefined,
     prop: pose.prop,
+    ...(pose.twoHands && { twoHands: pose.twoHands }),
     shot: pose.shot,
     spin: pose.spin,
     flyingArm: pose.flyingArm,

@@ -163,20 +163,40 @@ function turnArm(shoulder: Point2D, upper: number, fore: number, from: { elbow: 
 }
 
 /**
- * Baba Yaga's pistol. In a two-handed shot (the move has both hands together) it is in his near fist whichever way he
+ * An arm the pose hangs straight down hangs straight down from his own drawn shoulder too. (His drawn shoulders are
+ * wider apart than the pose's, so both arms leaned in and his hands met in front of him.)
+ */
+function hangArm(arm: { shoulder: Point2D; upper: number; fore: number }, drawn: { elbow: Point2D; hand: Point2D }, shoulder: Point2D, elbow: Point2D, hand: Point2D) {
+  const u = weaponAt(elbow, shoulder, 1).dir;
+  const f = weaponAt(hand, elbow, 1).dir;
+  const down = (y: number) => Math.max(0, Math.min(1, (y - 0.8) / 0.17));
+  const hangs = down(u.y) * down(f.y);
+  if (!hangs) return drawn;
+  const own = { x: arm.shoulder.x + u.x * arm.upper, y: arm.shoulder.y + u.y * arm.upper };
+  return turnArm(arm.shoulder, arm.upper, arm.fore, drawn, { elbow: own, hand: { x: own.x + f.x * arm.fore, y: own.y + f.y * arm.fore } }, hangs);
+}
+
+/**
+ * Baba Yaga's pistol. In a two-handed grip (the pose says so: hands that only pass each other are not one) it is in his near fist whichever way he
  * faces, and his far hand cups that fist from under; otherwise it is in his gun hand and the other arm is his own.
  * `near`: the gun is in his near hand. Undefined until his drawings load.
  */
 function pistolHeld(skeleton: SkeletonPose, facing: 1 | -1, top = false) {
   if (!heroSpritesReady('babaYaga')) return undefined;
-  const pose = heroDrawnPose('babaYaga', skeleton, facing, top);
+  let pose = heroDrawnPose('babaYaga', skeleton, facing, top);
   const stood = heroStanding('babaYaga', skeleton, top);
   const near = heroDrawnArm('babaYaga', stood, facing, 'near', top);
   const far = heroDrawnArm('babaYaga', stood, facing, 'far', top);
+  if (near && far) {
+    const n = hangArm(near, { elbow: pose.leftElbow, hand: pose.leftHand }, skeleton.leftShoulder, skeleton.leftElbow, skeleton.leftHand);
+    const r = hangArm(far, { elbow: pose.rightElbow, hand: pose.rightHand }, skeleton.rightShoulder, skeleton.rightElbow, skeleton.rightHand);
+    pose = { ...pose, leftElbow: n.elbow, leftHand: n.hand, rightElbow: r.elbow, rightHand: r.hand };
+  }
   const { lead, rear } = arms(skeleton, facing);
+  // (on the way into the grip his far hand only takes hold once it is close, or its elbow would swing round the wrong way)
   const apart = Math.hypot(lead.hand.x - rear.hand.x, lead.hand.y - rear.hand.y);
-  const t = Math.max(0, Math.min(1, (13 - apart) / 7));
-  const both = t * t * (3 - 2 * t);
+  const t = Math.max(0, Math.min(1, (20 - apart) / 14));
+  const both = t * t * (3 - 2 * t) * (skeleton.twoHands ?? 0);
   if (!near || !far || both <= 0) return { pose, near: facing > 0 };
   // His near arm the way the move holds its gun arm
   const u = weaponAt(lead.elbow, facing > 0 ? skeleton.leftShoulder : skeleton.rightShoulder, 1).dir;
