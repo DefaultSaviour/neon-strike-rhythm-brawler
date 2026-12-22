@@ -32,16 +32,31 @@ export function blendPose(a: SkeletonPose, b: SkeletonPose, t: number): Skeleton
   const mix = (p: Point2D, q: Point2D): Point2D => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
   const mixList = (p?: Point2D[], q?: Point2D[]) =>
     p && q && p.length === q.length ? p.map((pt, i) => mix(pt, q[i])) : q ?? p;
+  // (an arm turns at the shoulder and the elbow: sliding its joints in straight lines folded it up through his body)
+  const turn = (from: Point2D, a1: Point2D, a2: Point2D, b1: Point2D, b2: Point2D): Point2D => {
+    if (t === 0) return a2;
+    const u = Math.atan2(a2.y - a1.y, a2.x - a1.x);
+    const v = Math.atan2(b2.y - b1.y, b2.x - b1.x);
+    const angle = u + Math.atan2(Math.sin(v - u), Math.cos(v - u)) * t;
+    const la = Math.hypot(a2.x - a1.x, a2.y - a1.y);
+    const length = la + (Math.hypot(b2.x - b1.x, b2.y - b1.y) - la) * t;
+    return { x: from.x + Math.cos(angle) * length, y: from.y + Math.sin(angle) * length };
+  };
+  const part = (p = 0, q = 0) => Math.max(0, Math.min(1, p + (q - p) * t));
+  const leftShoulder = mix(a.leftShoulder, b.leftShoulder);
+  const leftElbow = turn(leftShoulder, a.leftShoulder, a.leftElbow, b.leftShoulder, b.leftElbow);
+  const rightShoulder = mix(a.rightShoulder, b.rightShoulder);
+  const rightElbow = turn(rightShoulder, a.rightShoulder, a.rightElbow, b.rightShoulder, b.rightElbow);
   return {
     head: mix(a.head, b.head),
     chest: mix(a.chest, b.chest),
     pelvis: mix(a.pelvis, b.pelvis),
-    leftShoulder: mix(a.leftShoulder, b.leftShoulder),
-    leftElbow: mix(a.leftElbow, b.leftElbow),
-    leftHand: mix(a.leftHand, b.leftHand),
-    rightShoulder: mix(a.rightShoulder, b.rightShoulder),
-    rightElbow: mix(a.rightElbow, b.rightElbow),
-    rightHand: mix(a.rightHand, b.rightHand),
+    leftShoulder,
+    leftElbow,
+    leftHand: turn(leftElbow, a.leftElbow, a.leftHand, b.leftElbow, b.leftHand),
+    rightShoulder,
+    rightElbow,
+    rightHand: turn(rightElbow, a.rightElbow, a.rightHand, b.rightElbow, b.rightHand),
     leftHip: mix(a.leftHip, b.leftHip),
     leftKnee: mix(a.leftKnee, b.leftKnee),
     leftFoot: mix(a.leftFoot, b.leftFoot),
@@ -50,7 +65,9 @@ export function blendPose(a: SkeletonPose, b: SkeletonPose, t: number): Skeleton
     rightFoot: mix(a.rightFoot, b.rightFoot),
     scarf: mixList(a.scarf, b.scarf),
     prop: b.prop ?? a.prop,
-    ...((a.twoHands || b.twoHands) && { twoHands: Math.max(0, Math.min(1, (a.twoHands ?? 0) + ((b.twoHands ?? 0) - (a.twoHands ?? 0)) * t)) }),
+    ...(a.prop && b.prop && a.prop !== b.prop && t < 1 && { changing: { prop: a.prop, t: Math.max(0, t) } }),
+    ...((a.twoHands || b.twoHands) && { twoHands: part(a.twoHands, b.twoHands) }),
+    ...((a.hides || b.hides) && { hides: part(a.hides, b.hides) }),
     shot: b.shot,
     spin: b.spin,
     flyingArm: b.flyingArm,

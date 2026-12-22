@@ -81,14 +81,16 @@ function combo(tier: AttackMove['tier'], name: string, description: string, keys
  * head, and he waits like that between attacks too (LION_NOT_LOOKING).
  */
 function scared(tier: 1 | 2 | 3, name: string, description: string, keys: Key[]): AttackMove {
-  return { ...combo(tier, name, description, keys.map(eyesCovered)), restPose: LION_NOT_LOOKING };
+  const move = combo(tier, name, description, keys.map(eyesCovered));
+  const sequence = move.sequence!.map((k) => ({ ...k, hides: 1 }));
+  return { ...move, pose: { ...move.pose, hides: 1 }, sequence, restPose: LION_NOT_LOOKING };
 }
 
 /** Crouched, paws up and claws out (a bit nervous about it). */
 export const LION_IDLE: SkeletonPose = buildFighterPose({ ...crouch, lean: 10, tilt: 6, frontArm: pawFront, backArm: pawBack }, TRAIL);
 
 /** Tiers 1 to 3 between attacks: crouched, one paw over his eyes, the other feeling about in front. */
-export const LION_NOT_LOOKING: SkeletonPose = buildFighterPose(eyesCovered({ ...crouch, lean: 6, tilt: -8, frontArm: { upper: 30, lower: -10 }, backArm: pawBack }), TRAIL);
+export const LION_NOT_LOOKING: SkeletonPose = { ...buildFighterPose(eyesCovered({ ...crouch, lean: 6, tilt: -8, frontArm: { upper: 30, lower: -10 }, backArm: pawBack }), TRAIL), hides: 1 };
 
 const ready = (ms: number): Key => ({ ms, ...crouch, lean: 10, tilt: 6, frontArm: pawFront, backArm: pawBack });
 /** Cowering: shrunk back, paws over his face, head turned away. */

@@ -113,6 +113,12 @@ export interface SkeletonPose {
   prop?: 'nunchaku' | 'pistol' | 'pistols' | 'shotgun' | 'pencil' | 'gourd' | 'gourdSwing' | 'bench' | 'chair' | 'ropeOver' | 'ropeUnder' | 'meat' | 'pole' | 'post' | 'oilcan';
   /** How far both hands are on the pistol in this pose: 1 = a two-handed grip, between 0 and 1 on the way in or out of one */
   twoHands?: number;
+  /** How far the Lion is too scared to look (0 to 1): a paw near his face then goes right over his eyes */
+  hides?: number;
+  /** The weapon he is putting away, and how far (0 to 1) he is into the next pose without it */
+  changing?: { prop: NonNullable<SkeletonPose['prop']>; t: number };
+  /** Arms out to both sides: facing this way they are drawn swapped, or they would cross over him (see openArms.ts) */
+  wide?: 'left' | 'right';
   /** The gun in this hand fires in this pose (muzzle flash; the trail is the bullet streak) */
   shot?: 'lead' | 'rear';
   /** Turning fast in this pose (a pirouette): draws a spin blur round the body */
@@ -141,6 +147,10 @@ export interface MoveKey {
   prop?: SkeletonPose['prop'];
   /** Both hands are on the pistol at this keyframe (1) or not (see SkeletonPose.twoHands) */
   twoHands?: number;
+  /** See SkeletonPose.hides */
+  hides?: number;
+  /** See SkeletonPose.wide */
+  wide?: SkeletonPose['wide'];
   /** The gun in this hand fires on the way into this keyframe (needs a trail: it's the bullet streak) */
   shot?: SkeletonPose['shot'];
   /** Turning fast on the way into this keyframe (a pirouette) */

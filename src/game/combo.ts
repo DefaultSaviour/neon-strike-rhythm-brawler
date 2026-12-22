@@ -1,6 +1,7 @@
 import { MoveKey, SkeletonPose } from '../types/game';
 import { blendPoses } from './customAnimation';
 import { keyToPlayerPose } from './heroMoves/poseBuilder';
+import { armsFor, keyArmsFor } from './openArms';
 import { blendPose, easeInOutCubic, easeOutBack, easeOutCubic, StrikeFrame } from './motion';
 
 /**
@@ -49,15 +50,20 @@ export function comboDuration(keys: MoveKey[]): number {
  */
 export function comboFrame(
   elapsed: number,
-  from: SkeletonPose,
-  keys: MoveKey[],
-  rest: SkeletonPose,
+  fromPose: SkeletonPose,
+  givenKeys: MoveKey[],
+  restPose: SkeletonPose,
   lunge: number,
   orient: (p: SkeletonPose) => SkeletonPose,
   holdSec = 0,
   opts: ComboOptions = {}
 ): StrikeFrame {
   const fromLunge = opts.fromLunge ?? 0;
+  const first = keyToPlayerPose(givenKeys[0]);
+  const facing = Math.abs(orient(first).leftFoot.x - first.leftFoot.x) < 1e-6 ? 'right' : 'left';
+  const keys = givenKeys.map((k) => keyArmsFor(k, facing));
+  const from = armsFor(fromPose, facing);
+  const rest = armsFor(restPose, facing);
   const keyPose = (i: number) => orient(keyToPlayerPose(keys[i]));
   const t0 = Math.max(0, elapsed);
 
@@ -77,9 +83,10 @@ export function comboFrame(
       // A hit's trail fades out near the end of its travel, unless a hold follows: then it stays
       // on through the travel and the hold, so the effect never blinks off and back on.
       const showTrail = t < TRAIL_SHOWN_FOR || keys[i].hold || keys[i + 1]?.hold;
-      const grip = keys[i - 1].twoHands ?? 0;
-      const twoHands = grip + ((keys[i].twoHands ?? 0) - grip) * easeOutCubic(t);
-      const pose = keyToPlayerPose({ ...keys[i], pose: blended, twoHands, trail: showTrail ? keys[i].trail : undefined });
+      const part = (p = 0, q = 0) => p + (q - p) * easeOutCubic(t);
+      const old = keys[i - 1].prop;
+      const pose = keyToPlayerPose({ ...keys[i], pose: blended, twoHands: part(keys[i - 1].twoHands, keys[i].twoHands), hides: part(keys[i - 1].hides, keys[i].hides), trail: showTrail ? keys[i].trail : undefined });
+      if (old && old !== keys[i].prop) pose.changing = { prop: old, t: easeOutCubic(t) };
       return { pose: orient(pose), lungeX: lunge, active: !!pose.bladeSlash };
     }
     e -= d;

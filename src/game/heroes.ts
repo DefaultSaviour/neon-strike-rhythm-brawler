@@ -1,3 +1,5 @@
+import { markWideArms } from './openArms';
+import { keyToPlayerPose } from './heroMoves/poseBuilder';
 import { AttackMove, SkeletonPose } from '../types/game';
 import { getSavedHeroPoses } from './heroPoseLibrary';
 import { HeroPoseLibrary, heroWithEdits } from './heroPoses';
@@ -211,7 +213,7 @@ export function getHero(id: string | undefined): HeroDefinition {
   }
   let hero = edited.get(base.id);
   if (!hero) {
-    hero = heroWithEdits(base, lib);
+    hero = markWideArms(heroWithEdits(base, lib), keyToPlayerPose);
     edited.set(base.id, hero);
   }
   return hero;

@@ -120,6 +120,7 @@ export function applyEdit(move: AttackMove, edit: HeroPoseEdit): AttackMove {
     // (still a two-handed grip if the drawn hands are still together)
     if (source.twoHands && Math.hypot(pose.frontHand.x - pose.backHand.x, pose.frontHand.y - pose.backHand.y) < 13) key.twoHands = source.twoHands;
     if (source.spin) key.spin = source.spin;
+    if (source.hides) key.hides = source.hides;
     if (source.flyingArm && key.trail) key.flyingArm = source.flyingArm;
     return key;
   });
