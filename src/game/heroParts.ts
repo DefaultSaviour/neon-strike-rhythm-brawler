@@ -1255,8 +1255,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "w": 233,
    "h": 375,
    "a": [
-    93.67,
-    82.67
+    89.67,
+    84.67
    ],
    "b": [
     83.67,
@@ -1268,8 +1268,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "w": 233,
    "h": 375,
    "a": [
-    93.67,
-    82.67
+    89.67,
+    84.67
    ],
    "b": [
     83.67,
@@ -1750,8 +1750,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    ]
   },
   "torso": {
-   "w": 335,
-   "h": 506,
+   "w": 317,
+   "h": 452,
    "a": [
     177.67,
     328.67
@@ -1839,8 +1839,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
     80.67
    ],
    "b": [
-    110.67,
-    238.67
+    103.67,
+    241.67
    ],
    "rigid": true
   },
@@ -1852,8 +1852,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
     80.67
    ],
    "b": [
-    110.67,
-    238.67
+    103.67,
+    241.67
    ],
    "rigid": true
   },
@@ -1861,8 +1861,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "w": 237,
    "h": 379,
    "a": [
-    110.67,
-    63.67
+    107.67,
+    68.67
    ],
    "b": [
     104.67,
@@ -1874,8 +1874,8 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "w": 237,
    "h": 379,
    "a": [
-    110.67,
-    63.67
+    107.67,
+    68.67
    ],
    "b": [
     104.67,
@@ -3368,7 +3368,7 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
   },
   "torso": {
    "w": 365,
-   "h": 523,
+   "h": 513,
    "a": [
     189.67,
     404.67
@@ -3449,54 +3449,54 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "rigid": true
   },
   "nearThigh": {
-   "w": 231,
-   "h": 341,
+   "w": 204,
+   "h": 381,
    "a": [
-    92.67,
-    81.67
+    99.67,
+    103.67
    ],
    "b": [
-    141.67,
-    257.67
+    93.67,
+    295.67
    ],
    "rigid": true
   },
   "farThigh": {
-   "w": 231,
-   "h": 341,
+   "w": 204,
+   "h": 381,
    "a": [
-    92.67,
-    81.67
+    99.67,
+    103.67
    ],
    "b": [
-    141.67,
-    257.67
+    93.67,
+    295.67
    ],
    "rigid": true
   },
   "nearShin": {
-   "w": 287,
-   "h": 357,
+   "w": 229,
+   "h": 367,
    "a": [
-    141.67,
-    83.67
+    90.67,
+    77.67
    ],
    "b": [
-    159.67,
-    233.67
+    86.67,
+    261.67
    ],
    "rigid": true
   },
   "farShin": {
-   "w": 287,
-   "h": 357,
+   "w": 229,
+   "h": 367,
    "a": [
-    141.67,
-    83.67
+    90.67,
+    77.67
    ],
    "b": [
-    159.67,
-    233.67
+    86.67,
+    261.67
    ],
    "rigid": true
   },

@@ -4,7 +4,8 @@ the neon outline is carried round every cut edge.
 
 A joints.py using it has SPEC and `globals().update(tpose.joints(SPEC))`. All points are the drawing's own pixels.
   piece: poly (the area it is taken from), a and b (its two joints), ra and rb (its round ends' radii; None keeps the
-  drawing's own end), mirror (turned to face right), open (where a cut edge gets no outline: a neck), start and fill (the
+  drawing's own end), mirror (turned to face right), open (where a cut edge gets no outline: a neck), inked (where a cut
+  edge gets a dark ink line, not the neon outline: the leg openings of trunks), start and fill (the
   limb is hidden up to `start`, and carried on to `a` in this colour), under (other areas laid behind it, moved)
 
 Usage (from the project root):
@@ -146,6 +147,11 @@ def build(hero):
         band = np.clip((line * K - deep) / 2 + 0.5, 0, 1) * shape
         for poly in p.get('open', ()):
             band[area(poly)] = 0
+        for poly in p.get('inked', ()):
+            here = area(poly)
+            ink = np.clip((3.2 * K - deep) / 2 + 0.5, 0, 1) * shape * here
+            rgb = rgb * (1 - ink[..., None]) + BG * ink[..., None]
+            band[here] = 0
         rgb = rgb * (1 - band[..., None]) + CYAN * band[..., None]
         halo = cv2.GaussianBlur((band > 0.5).astype(np.float32), (0, 0), 4 * K / 1.5)[..., None] * 0.42
         return np.where(shape[..., None], rgb, BG + (CYAN - BG) * halo), shape
