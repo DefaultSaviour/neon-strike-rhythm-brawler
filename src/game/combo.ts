@@ -87,12 +87,14 @@ export function comboFrame(
       const old = keys[i - 1].prop;
       const pose = keyToPlayerPose({ ...keys[i], pose: blended, twoHands: part(keys[i - 1].twoHands, keys[i].twoHands), hides: part(keys[i - 1].hides, keys[i].hides), trail: showTrail ? keys[i].trail : undefined });
       if (old && old !== keys[i].prop) pose.changing = { prop: old, t: easeOutCubic(t) };
-      return { pose: orient(pose), lungeX: lunge, active: !!pose.bladeSlash };
+      const between = keys[i].hold ? undefined : { a: keyPose(i - 1), b: keyPose(i), t: easeOutCubic(t) };
+      return { pose: { ...orient(pose), ...(between && { between }) }, lungeX: lunge, active: !!pose.bladeSlash };
     }
     e -= d;
   }
 
   // 3. Recover to the stance
+  const recover = (t: number): SkeletonPose => ({ ...blendPose(last, rest, t), ...(t < 1 && { between: { a: last, b: rest, t } }) });
   const last = keyPose(keys.length - 1);
   delete last.bladeSlash;
   delete last.shot;
@@ -106,10 +108,10 @@ export function comboFrame(
   }
   if (holdSec > 0) {
     const eased = easeInOutCubic(Math.min(1, (e - holdSec) / COMBO_RECOVER_SEC));
-    return { pose: blendPose(last, rest, eased), lungeX: opts.stay ? lunge * (1 - eased) : 0, active: false };
+    return { pose: recover(eased), lungeX: opts.stay ? lunge * (1 - eased) : 0, active: false };
   }
 
   const t = Math.min(1, e / COMBO_RECOVER_SEC);
   const eased = easeInOutCubic(t);
-  return { pose: blendPose(last, rest, eased), lungeX: lunge * (1 - eased), active: false };
+  return { pose: recover(eased), lungeX: lunge * (1 - eased), active: false };
 }

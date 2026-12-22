@@ -115,6 +115,10 @@ export interface SkeletonPose {
   twoHands?: number;
   /** How far the Lion is too scared to look (0 to 1): a paw near his face then goes right over his eyes */
   hides?: number;
+  /** On the way from one pose of a move to the next: both of them, and how far (0 to 1) he is */
+  between?: { a: SkeletonPose; b: SkeletonPose; t: number };
+  /** Which way the Bride's katana points while it swings to or from her hip (only set on her drawn pose) */
+  bladeDir?: Point2D;
   /** The weapon he is putting away, and how far (0 to 1) he is into the next pose without it */
   changing?: { prop: NonNullable<SkeletonPose['prop']>; t: number };
   /** Arms out to both sides: facing this way they are drawn swapped, or they would cross over him (see openArms.ts) */
