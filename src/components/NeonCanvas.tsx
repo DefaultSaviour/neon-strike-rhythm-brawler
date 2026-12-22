@@ -13,6 +13,8 @@ import type { DebrisPiece } from '../game/debrisPhysics';
 import { enemyPoseFor } from '../game/customAnimation';
 import { getActiveAnimations } from '../game/animationLibrary';
 import { drawEnemyArt } from './enemyArt';
+import { onEnemyHead } from './enemySprites';
+import { drawHeroLoosePart, SILHOUETTE } from './heroSprites';
 import { drawBackdropLayers } from './backdropArt';
 import { drawConveyors, drawPit } from './stageArt';
 import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawMeatHooks, drawStrawBurst, drawImpactRipple, drawShotFlash, drawSlashCrescent } from './fighterArt';
@@ -366,7 +368,9 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
     const glow = p.heat > 0.15 ? 6 + p.heat * 14 : 0;
     const fill = bodyFill(p.color);
 
-    if (p.shape === 'circle') {
+    if (p.art && drawDebrisArt(ctx, p.art, p.color, whiteHot ? p.heat : 0)) {
+      // (the struck enemy's own arm, leg, chest or head)
+    } else if (p.shape === 'circle') {
       neonHead(ctx, { x: 0, y: 0 }, p.radius, { color: outline, glow });
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(p.radius * 0.1, -1.5, p.radius * 0.7, 3); // visor
@@ -391,6 +395,20 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
   }
 
   ctx.restore();
+}
+
+/** A struck enemy's own drawn piece, white-hot at first. False until its pictures have loaded. */
+function drawDebrisArt(ctx: CanvasRenderingContext2D, art: NonNullable<DebrisPiece['art']>, color: string, heat: number): boolean {
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.scale(art.scale, art.scale);
+  const drawn = drawHeroLoosePart(ctx, art.who, art.part, color, art.flip);
+  if (drawn && heat > 0.05) {
+    ctx.globalAlpha *= heat * 0.85;
+    drawHeroLoosePart(ctx, art.who, art.part, SILHOUETTE, art.flip);
+  }
+  ctx.restore();
+  return drawn;
 }
 
 interface EnemyDrawOptions {
@@ -745,10 +763,15 @@ function drawBossBody(
   drawEnemyArt(ctx, pose, look.band, look.tier, { main, accent }, beat, hurt);
 
   if (look.crown) {
-    const h = pose.head;
     ctx.fillStyle = accent;
     ctx.shadowColor = look.accent;
     ctx.shadowBlur = 14;
+    // (on the drawn Titan's own head, between its horns, else over the stick figure's round one)
+    if (!onEnemyHead(ctx, pose, look.band, look.tier, () => crown({ x: 0, y: 9 }))) crown(pose.head);
+  }
+  ctx.restore();
+
+  function crown(h: { x: number; y: number }) {
     ctx.beginPath();
     ctx.moveTo(h.x - 9, h.y - 10);
     ctx.lineTo(h.x - 10, h.y - 21);
@@ -760,7 +783,6 @@ function drawBossBody(
     ctx.closePath();
     ctx.fill();
   }
-  ctx.restore();
 }
 
 /** How big a boss fist is as it leaves the boss's hand (world units). */

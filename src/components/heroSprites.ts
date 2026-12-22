@@ -108,10 +108,31 @@ export function drawAtHeadPoint(ctx: Ctx, hero: string, pose: SkeletonPose, faci
   ctx.restore();
 }
 
+/** In place of a colour: the whole part solid white (an enemy the instant it is struck) */
+export const SILHOUETTE = 'silhouette';
+const silhouettes = new Map<string, HTMLCanvasElement>();
+
+function silhouette(img: HTMLImageElement, key: string): CanvasImageSource {
+  const had = silhouettes.get(key);
+  if (had) return had;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const cx = c.getContext('2d');
+  if (!cx) return img;
+  cx.drawImage(img, 0, 0);
+  cx.globalCompositeOperation = 'source-in';
+  cx.fillStyle = '#ffffff';
+  cx.fillRect(0, 0, c.width, c.height);
+  silhouettes.set(key, c);
+  return c;
+}
+
 /** The part in this outline colour: Gemini's cyan becomes `color`, at the same brightness. */
 function partIn(hero: string, name: PartName, color: string): CanvasImageSource {
   const img = loaded.get(hero)!.images.get(name)!;
   if (color.toLowerCase() === DRAWN_COLOR) return img;
+  if (color === SILHOUETTE) return silhouette(img, `${hero}:${name}`);
   return recolourCyan(img, color, `${hero}:${name}:${color}`, HERO_PARTS[hero].torso.keepCloth);
 }
 
@@ -150,20 +171,23 @@ function straightPart(hero: string, name: PartName, color: string) {
  * and only the middle of the limb stretches (or shrinks) to make up the length.
  */
 function drawLimb(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: string, flip: number) {
-  const s = straightPart(hero, name, color);
-  if (!s) return;
   const p = HERO_PARTS[hero][name]!;
   const wide = across(hero);
   if (p.rigid) {
     // A rigid limb (the White Swan's arms): drawn exactly as Gemini drew it, at its own size, only turned to point at B
+    // (straight from its picture: the straightened copy has a wide empty border, and a screen full of broken-up
+    // enemies drew so much of it that the game dropped to 26 frames a second)
     ctx.save();
     ctx.translate(A.x, A.y);
     ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x));
     ctx.scale(wide, wide * flip * (p.mirror ? -1 : 1));
-    ctx.drawImage(s.canvas, -s.pad, -s.pad);
+    ctx.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
+    ctx.drawImage(partIn(hero, name, color), -p.a[0], -p.a[1]);
     ctx.restore();
     return;
   }
+  const s = straightPart(hero, name, color);
+  if (!s) return;
   // (squash: never longer than drawn, and no shorter than this share of it: the Pro Wrestler's arms)
   const world = p.squash ? squashed(hero, name, Math.hypot(B.x - A.x, B.y - A.y)) : Math.hypot(B.x - A.x, B.y - A.y);
   if (p.squash) {
@@ -273,7 +297,7 @@ export function heroDrawnPose(hero: string, pose: SkeletonPose, facing: 1 | -1, 
  * `flip` mirrors it across the bone; `uniform` keeps its proportions instead of stretching it.
  */
 function drawPart(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: string, flip: number, uniform = false) {
-  if (name !== 'head' && name !== 'torso' && name !== 'topHead' && name !== 'topTorso') {
+  if (name !== 'head' && name !== 'torso' && name !== 'topHead' && name !== 'topTorso' && name !== 'plate' && name !== 'topPlate') {
     drawLimb(ctx, hero, name, A, B, color, flip);
     return;
   }
@@ -313,8 +337,8 @@ function onTorso(hero: string, pose: Pick<SkeletonPose, 'chest' | 'pelvis'>, pt:
 }
 
 /** Where a point of a fighter's torso picture is drawn, for a pose */
-export function heroTorsoPoint(hero: string, pose: Pick<SkeletonPose, 'chest' | 'pelvis'>, pt: readonly [number, number], facing: 1 | -1): Pt {
-  return onTorso(hero, pose, pt, facing);
+export function heroTorsoPoint(hero: string, pose: Pick<SkeletonPose, 'chest' | 'pelvis'>, pt: readonly [number, number], facing: 1 | -1, torsoName: 'torso' | 'topTorso' = 'torso'): Pt {
+  return onTorso(hero, pose, pt, facing, torsoName);
 }
 
 /** Where the middle of the head is really drawn: up from where the neck joins the torso, toward the head joint */
@@ -467,6 +491,8 @@ export interface HeroSpriteGrip {
 export interface HeroSpriteHide {
   nearArm?: boolean;
   farArm?: boolean;
+  /** Seen from the front: the far arm and leg are as bright as the near ones, and their mirror image */
+  front?: boolean;
 }
 
 /** True if this fighter's optional part (a top-tier or hand part) has loaded (so it's drawn in place of the normal one) */
@@ -499,7 +525,8 @@ export function drawHeroSpriteBody(
   const flip = facing > 0 ? 1 : -1;
   /** One arm: its forearm (the hand piece for what it holds, and that gun under the fist if drawn separately), under or over its upper arm */
   /** A limb part, or its top-tier version when the fighter has one (the Stallion's jacked top form) */
-  const limb = (name: HeroPartName): PartName => limbIn(hero, name, top);
+  const limb = (name: HeroPartName): PartName => limbIn(hero, hide.front ? (name.replace('far', 'near') as HeroPartName) : name, top);
+  const turned = (side: 'near' | 'far') => (hide.front && side === 'far' ? -flip : flip);
   let farFist: { name: PartName; elbow: Pt; hand: Pt } | undefined;
   let nearFist: { name: PartName; elbow: Pt; hand: Pt } | undefined;
   const arm = (side: 'near' | 'far', shoulder: Pt, poseElbow: Pt, poseHand: Pt, under: boolean) => {
@@ -520,12 +547,12 @@ export function drawHeroSpriteBody(
       }
       const fist = topReady(hero, 'fistHand') ? 'fistHand' : limb('nearForearm');
       const name: PartName = withGun ?? (hold ? fist : limb(side === 'near' ? 'nearForearm' : 'farForearm'));
-      drawPart(ctx, hero, name, elbow, hand, color, flip);
+      drawPart(ctx, hero, name, elbow, hand, color, turned(side));
       if (side === 'far') farFist = { name, elbow, hand };
       else nearFist = { name, elbow, hand };
     };
     if (under) forearm();
-    drawPart(ctx, hero, upper, shoulder, elbow, color, flip);
+    drawPart(ctx, hero, upper, shoulder, elbow, color, turned(side));
     if (torso[side === 'near' ? 'nearShoulder' : 'farShoulder'] && torso.shoulderCap !== false) drawShoulderCap(ctx, hero, side === 'near' ? 'nearUpperArm' : 'farUpperArm', shoulder, pose, color, flip);
     if (!under) forearm();
   };
@@ -550,14 +577,19 @@ export function drawHeroSpriteBody(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   /** One leg: its shin under or over its thigh */
-  const leg = (side: 'near' | 'far', hip: Pt, poseKnee: Pt, poseFoot: Pt) => {
+  const leg = (side: 'near' | 'far', poseHip: Pt, knee0: Pt, foot0: Pt) => {
+    // (a leg with its own hip on the torso keeps the pose's shape, moved over to it)
+    const at = torso[side === 'near' ? 'nearHip' : 'farHip'];
+    const hip = at ? onTorso(hero, pose, at, flip, torsoName) : poseHip;
+    const poseKnee = { x: knee0.x + hip.x - poseHip.x, y: knee0.y + hip.y - poseHip.y };
+    const poseFoot = { x: foot0.x + hip.x - poseHip.x, y: foot0.y + hip.y - poseHip.y };
     // (a rigid thigh ends where it was drawn to: the shin starts there, still pointing the pose's way)
     const thigh = limb(side === 'near' ? 'nearThigh' : 'farThigh');
     const knee = limbEnd(hero, thigh, hip, poseKnee);
     const foot = { x: poseFoot.x + knee.x - poseKnee.x, y: poseFoot.y + knee.y - poseKnee.y };
-    const shin = () => drawPart(ctx, hero, limb(side === 'near' ? 'nearShin' : 'farShin'), knee, foot, color, flip);
+    const shin = () => drawPart(ctx, hero, limb(side === 'near' ? 'nearShin' : 'farShin'), knee, foot, color, turned(side));
     if (torso.shinUnder) shin();
-    drawPart(ctx, hero, thigh, hip, knee, color, flip);
+    drawPart(ctx, hero, thigh, hip, knee, color, turned(side));
     if (!torso.shinUnder) shin();
   };
   // Far side first, then the torso, then the near side over it, then the head
@@ -575,6 +607,9 @@ export function drawHeroSpriteBody(
   if (!hide.nearArm) {
     arm('near', nearShoulder, nearElbow, nearHand, !!torso.forearmUnder);
     drawShoulderOver(ctx, hero, torsoName, pose, color, flip);
+    // (an enemy's shoulder plate, a piece of its torso, over the top of the arm: the arm comes out from under it)
+    const plate = torsoName === 'topTorso' ? 'topPlate' : 'plate';
+    if (topReady(hero, plate)) drawPart(ctx, hero, plate, pose.pelvis, pose.chest, color, flip);
   }
   // (the far fist again, over the near arm, cut to a circle round its grip)
   const fistOver = grip?.farFistOver;
@@ -621,6 +656,28 @@ export function drawHeroSpriteBody(
   // (a torso with a 'neck' point: the head is joined on there, and turns about it as the pose's head does about its chest)
   if (!torso.headUnder) drawPart(ctx, hero, headName, headAt, headTo, color, flip, true);
   ctx.restore();
+}
+
+/**
+ * One piece on its own, the middle of its bone at the origin and the bone along +x (a struck enemy's flying arm, leg,
+ * chest or head), at the size it has on the body.
+ */
+export function drawHeroLoosePart(ctx: Ctx, hero: string, name: HeroPartName | TopPartName, color: string, flip: 1 | -1) {
+  if (!heroSpritesReady(hero) || !HERO_PARTS[hero][name]) return false;
+  const p = HERO_PARTS[hero][name]!;
+  const half = (Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) * across(hero) * (p.size ?? 1)) / 2;
+  drawPart(ctx, hero, name, { x: -half, y: 0 }, { x: half, y: 0 }, color, flip, true);
+  return true;
+}
+
+/** True if this one has the optional piece and it has loaded */
+export function heroPieceReady(hero: string, name: TopPartName): boolean {
+  return topReady(hero, name);
+}
+
+/** One piece at the size it has on the body, hung at `at` and turned to `angle` (an enemy's wings and tail) */
+export function drawHeroPieceAt(ctx: Ctx, hero: string, name: TopPartName, at: Pt, angle: number, color: string, flip: 1 | -1) {
+  drawLimb(ctx, hero, name, at, { x: at.x + Math.cos(angle), y: at.y + Math.sin(angle) }, color, flip);
 }
 
 /** One of a fighter's drawn arms on its own, out in the air, its fist at `hand` (the Scarecrow's flying arm) */

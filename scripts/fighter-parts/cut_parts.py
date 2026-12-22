@@ -559,6 +559,9 @@ for name, (a, b, poly, opts) in list(PARTS.items()) + [(n, (None, None, p, o)) f
             data[name][side] = local(sc(src['shoulders'][side]), origin)
         if 'neck' in src:
             data[name]['neck'] = local(sc(src['neck']), origin)
+        # (each leg from its own hip: the enemies seen from the front)
+        for side, at in src.get('hips', {}).items():
+            data[name][side] = local(sc(at), origin)
         # TOP_SAME_FLAGS in joints.py: the top torso draws its limbs the same way as the torso does (the Stallion's
         # top form has its own limb pieces, built like his normal ones: forearm and shin under, legs under the shorts)
         if getattr(mod, 'TOP_SAME_FLAGS', False):

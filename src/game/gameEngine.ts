@@ -16,7 +16,7 @@ import { RunUnlock, unlocksBetween } from './runUnlocks';
 import { accuracyPercent, addRun, HERO_UNLOCKS, isHeroUnlocked, LifetimeStats, loadStats, newlyUnlocked, saveStats, withAdHero } from './heroUnlocks';
 import { isStanceUnlocked, nextStance } from './stanceUnlocks';
 import { audioEngine } from '../audio/audioEngine';
-import { getEnemyStyle, resolveBandTier } from './enemyStyles';
+import { ENEMY_ART, getEnemyStyle, resolveBandTier } from './enemyStyles';
 import { BREACH_LATE_SEC, DeathReport, explainDeath, judgeOffset, pickTarget, PressRecord, suggestLatencyOffsetMs } from './timing';
 import { burstOrb, DEBRIS_GRAVITY, DebrisPiece, DebrisWorld, shatterEnemy, stepDebris, trimDebris } from './debrisPhysics';
 import { BeatGrid, beatPosition, beatPulse, gridForNotes } from '../audio/beatGrid';
@@ -915,6 +915,8 @@ export class GameEngine {
         color: look.color,
         accent: look.accent,
         limbScale: getEnemyStyle(look.band, look.tier).limbScale,
+        // (the Shadow Fighter is drawn as your own fighter, so it breaks into that fighter's pieces)
+        art: this.boss!.plan.kind === 'shadow' ? this.hero.id : ENEMY_ART[look.band][look.tier],
         hasBlade: look.band !== 'sub',
         power: 2.4,
         extraShards: 14,
@@ -974,6 +976,7 @@ export class GameEngine {
         color: enemy.color,
         accent: style.accent,
         limbScale: style.limbScale,
+        art: enemy.band && enemy.tier ? ENEMY_ART[enemy.band][enemy.tier] : undefined,
         hasBlade: enemy.band !== 'sub',
         power: judgementPower * comboPower,
         extraShards,
