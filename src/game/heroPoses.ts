@@ -136,6 +136,12 @@ export function applyEdit(move: AttackMove, edit: HeroPoseEdit): AttackMove {
   return { ...move, durationMs, pose: keyToPlayerPose(sequence[0]), sequence };
 }
 
+/** A stance from an edited rig, still with the weapon and the grip of the original */
+export function stanceFrom(idle: SkeletonPose, rig: PoseRig): SkeletonPose {
+  const { prop, twoHands, hides } = idle;
+  return { ...keyToPlayerPose({ pose: assemblePose(rig, 0, false), ms: 0 }), ...(prop && { prop }), ...(twoHands && { twoHands }), ...(hides && { hides }) };
+}
+
 /** A hero with any saved edits applied (moves matched by name). */
 export function heroWithEdits(hero: HeroDefinition, lib: HeroPoseLibrary): HeroDefinition {
   const edits = lib[hero.id];
@@ -143,7 +149,7 @@ export function heroWithEdits(hero: HeroDefinition, lib: HeroPoseLibrary): HeroD
   const stance = edits[STANCE_SLOT];
   return {
     ...hero,
-    idlePose: stance ? keyToPlayerPose({ pose: assemblePose(stance.poses[0], 0, false), ms: 0 }) : hero.idlePose,
+    idlePose: stance ? stanceFrom(hero.idlePose, stance.poses[0]) : hero.idlePose,
     moves: hero.moves.map((m) => (edits[m.name] ? applyEdit(m, edits[m.name]) : m)),
   };
 }

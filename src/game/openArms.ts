@@ -54,6 +54,12 @@ export function keyArmsFor(key: MoveKey, facing: Side): MoveKey {
   return { ...key, wide: undefined, pose: { ...p, frontElbow: shift(p.backElbow, b, f), frontHand: shift(p.backHand, b, f), backElbow: shift(p.frontElbow, f, b), backHand: shift(p.frontHand, f, b) } };
 }
 
+/** A keyframe marked if its arms must swap */
+export function markKey(hero: HeroId, key: MoveKey, poseOf: (key: MoveKey) => SkeletonPose): MoveKey {
+  const wide = wideSide(hero, poseOf(key));
+  return wide ? { ...key, wide } : key;
+}
+
 /** The fighter with every such pose marked. `poseOf`: a keyframe as a player pose. */
 export function markWideArms(hero: HeroDefinition, poseOf: (key: MoveKey) => SkeletonPose): HeroDefinition {
   const mark = (pose: SkeletonPose): SkeletonPose => {
@@ -71,10 +77,7 @@ export function markWideArms(hero: HeroDefinition, poseOf: (key: MoveKey) => Ske
             pose: mark(m.pose),
             ...(m.restPose && { restPose: mark(m.restPose) }),
             ...(m.sequence && {
-              sequence: m.sequence.map((k) => {
-                const wide = wideSide(hero.id, poseOf(k));
-                return wide ? { ...k, wide } : k;
-              }),
+              sequence: m.sequence.map((k) => markKey(hero.id, k, poseOf)),
             }),
           }
     ),

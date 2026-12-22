@@ -448,6 +448,42 @@ export function moveHandle(rig: PoseRig, handle: DragHandle, target: Point, limi
   return settleRig(next);
 }
 
+/**
+ * moveHandle for a figure whose joints are shown somewhere else than the rig has them (`shown`): the joint that is SHOWN
+ * goes to the pointer. The rig's joint moves along with it at first, then it is
+ * brought closer and closer.
+ */
+export function moveShownHandle(rig: PoseRig, handle: DragHandle, target: Point, shown: (rig: PoseRig) => Record<DragHandle, Point> | undefined, limits: HipLimits = ENEMY_HIP_LIMITS): PoseRig {
+  const now = shown(rig)?.[handle];
+  if (!now) return moveHandle(rig, handle, target, limits);
+  const own = handlePosition(rig, handle);
+  const at = (aim: Point) => {
+    const next = moveHandle(rig, handle, aim, limits);
+    const q = shown(next)?.[handle] ?? target;
+    return { aim, next, miss: { x: target.x - q.x, y: target.y - q.y } };
+  };
+  const far = (m: Point) => Math.hypot(m.x, m.y);
+  let best = at({ x: target.x + own.x - now.x, y: target.y + own.y - now.y });
+  for (let i = 0; i < 10 && far(best.miss) > 0.3; i++) {
+    // Which way the shown joint goes when the rig's joint moves a little to the side, and a little down
+    const side = at({ x: best.aim.x + 1, y: best.aim.y }).miss;
+    const down = at({ x: best.aim.x, y: best.aim.y + 1 }).miss;
+    const [a, b, c, d] = [best.miss.x - side.x, best.miss.x - down.x, best.miss.y - side.y, best.miss.y - down.y];
+    const det = a * d - b * c;
+    const guess = Math.abs(det) > 0.02 ? { x: (d * best.miss.x - b * best.miss.y) / det, y: (a * best.miss.y - c * best.miss.x) / det } : best.miss;
+    const step = Math.min(1, 14 / (far(guess) || 1));
+    // (a shorter step, or straight at it, when that one overshoots)
+    const better = [step, step / 2, step / 4]
+      .map((k) => at({ x: best.aim.x + guess.x * k, y: best.aim.y + guess.y * k }))
+      .concat(at({ x: best.aim.x + best.miss.x * 0.6, y: best.aim.y + best.miss.y * 0.6 }))
+      .reduce((m, n) => (far(n.miss) < far(m.miss) ? n : m));
+    // (out of reach, or held by something else: as near as it gets)
+    if (far(better.miss) > far(best.miss) - 0.02) break;
+    best = better;
+  }
+  return best.next;
+}
+
 /** Swap left and right limbs (keeps the body where it is). Handy for "same move, other side". */
 export function mirrorRig(rig: PoseRig): PoseRig {
   const cx = rig.pelvis.x;
@@ -469,12 +505,15 @@ export function mirrorRig(rig: PoseRig): PoseRig {
   });
 }
 
-/** The nearest joint within `radius` of the pointer (pose units), if any. */
-export function handleAt(rig: PoseRig, p: Point, radius: number): DragHandle | null {
+/**
+ * The nearest joint within `radius` of the pointer (pose units), if any. `joints`: where they are shown, when that is
+ * not where the rig has them (a drawn fighter's own limbs).
+ */
+export function handleAt(rig: PoseRig, p: Point, radius: number, joints?: Record<DragHandle, Point>): DragHandle | null {
   let best: DragHandle | null = null;
   let bestDist = radius;
   for (const h of DRAG_HANDLES) {
-    const q = handlePosition(rig, h);
+    const q = joints?.[h] ?? handlePosition(rig, h);
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d <= bestDist) {
       bestDist = d;

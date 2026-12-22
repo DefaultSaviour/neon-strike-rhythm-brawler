@@ -117,11 +117,13 @@ export function drawHandles(
   ctx: CanvasRenderingContext2D,
   view: ReturnType<typeof studioView>,
   rig: PoseRig,
-  hover: DragHandle | null
+  hover: DragHandle | null,
+  /** Where the joints are on the drawn figure, when that is not where the rig has them */
+  joints?: Record<DragHandle, { x: number; y: number }>
 ) {
   ctx.save();
   for (const h of DRAG_HANDLES) {
-    const s = view.toScreen(handlePosition(rig, h));
+    const s = view.toScreen(joints?.[h] ?? handlePosition(rig, h));
     const on = hover === h;
     const colour = handleColour(h);
     ctx.beginPath();

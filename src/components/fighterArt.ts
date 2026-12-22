@@ -8,7 +8,7 @@ import { BodyJoints, bodyFill, drawNeonBody, neonHead, neonLimb } from './neonBo
 import { LIMB_WIDTH } from '../game/bodyProportions';
 import { trailingScarf } from '../game/motion';
 import { drawGemGlow, drawStrikerSpriteScarf, helmetCentre, strikerSpritesReady } from './strikerSprites';
-import { drawHeroLooseArm, drawAtHeadPoint, drawHeroSpriteBody, heroDrawnArm, heroDrawnPose, heroGunMuzzle, heroHeadCentre, heroPiecePoint, heroSwordHandsReady, heroStanding, heroSpritesReady, heroTopHeadReady, heroTopTorsoReady, type HeroSpriteGrip, type HeroSpriteHold } from './heroSprites';
+import { drawHeroLooseArm, drawAtHeadPoint, drawHeroSpriteBody, heroDrawnArm, heroDrawnLeg, heroDrawnPose, heroGunMuzzle, heroHeadCentre, heroHeadMiddle, heroPiecePoint, heroSwordHandsReady, heroStanding, heroSpritesReady, heroTopHeadReady, heroTopTorsoReady, type HeroSpriteGrip, type HeroSpriteHold } from './heroSprites';
 import { drawDragonSpiritSprite, dragonSpiritReady } from './dragonSpirit';
 import { COAT_LENGTH, COIN_R, CRANE_WING_ROOT, drawProp, drawPropAt, GOURD_LENGTH, GUN_BORE, GUN_RISE, HOOK_CHAIN, MIRROR_BALL_R, POST_FOOT, PROP_PICTURES, propReady } from './propSprites';
 
@@ -114,6 +114,29 @@ function stallionGuard(pose: SkeletonPose, skeleton: SkeletonPose, facing: 1 | -
   const near = guard('near', skeleton.leftHand);
   const far = guard('far', skeleton.rightHand);
   return { ...pose, ...(near && { leftElbow: near.elbow, leftHand: near.hand }), ...(far && { rightElbow: far.elbow, rightHand: far.hand }) };
+}
+
+/** Every joint you can drag in the Pose Studio, where it is on the drawn fighter (facing right). Undefined until his drawings load. */
+export function drawnJoints(pose: SkeletonPose, hero: HeroId, top: boolean) {
+  if (!heroSpritesReady(hero)) return undefined;
+  const p = posedFor(pose, hero, 1, top);
+  const near = { elbow: p.leftElbow, hand: p.leftHand, ...heroDrawnLeg(hero, p, 'near', top) };
+  const far = { elbow: p.rightElbow, hand: p.rightHand, ...heroDrawnLeg(hero, p, 'far', top) };
+  // (arms held out to both sides have swapped: see openArms.ts)
+  const [front, back] = pose.wide === 'right' ? [far, near] : [near, far];
+  return {
+    head: heroHeadMiddle(hero, p, 1),
+    chest: p.chest,
+    pelvis: p.pelvis,
+    frontElbow: front.elbow,
+    frontHand: front.hand,
+    backElbow: back.elbow,
+    backHand: back.hand,
+    frontKnee: near.knee,
+    frontFoot: near.foot,
+    backKnee: far.knee,
+    backFoot: far.foot,
+  };
 }
 
 /** Bare-handed fighters whose arms turn straight from one drawn pose to the next (see armsTurned) */

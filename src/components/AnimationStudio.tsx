@@ -29,7 +29,7 @@ import {
   MAX_POSES,
   mergeLibraries,
   mirrorRig,
-  moveHandle,
+  moveShownHandle,
   parseLibrary,
   roundLibrary,
   sampleAnimation,
@@ -38,7 +38,8 @@ import {
 import { getBundledAnimations, getSavedAnimations, setSavedAnimations } from '../game/animationLibrary';
 import { getEnemyStyle } from '../game/enemyStyles';
 import { SIGNATURE_DANCE_NAMES } from '../game/signatureDances';
-import { drawEnemyArt } from './enemyArt';
+import { drawEnemyArt, flipPoseVertically } from './enemyArt';
+import { enemyJoints } from './enemySprites';
 import { studioView } from './studioView';
 import { drawBackdrop, drawHandles, Guard, HANDLE_HINTS, SmallButton, useAskFirst } from './studioShared';
 import { HeroPoseEditor } from './HeroPoseEditor';
@@ -108,6 +109,16 @@ function drawEnemyAt(
   ctx.lineJoin = 'round';
   drawEnemyArt(ctx, pose, band, tier, { main: style.color, accent: style.accent }, beat, false);
   ctx.restore();
+}
+
+/** Where the joints are on the enemy as it is drawn in this pose (undefined until its pictures load) */
+function shownJoints(rig: PoseRig, anim: CustomAnimation, key: EnemyKey) {
+  const { band, tier } = bandTier(key);
+  const pose = assemblePose(rig, 0, anim.facingCamera, anim.upsideDown);
+  if (!anim.upsideDown) return enemyJoints(pose, band, tier, false);
+  // (a handstand is drawn the right way up, then turned over)
+  const at = enemyJoints(flipPoseVertically(pose), band, tier, true);
+  return at && (Object.fromEntries(Object.entries(at).map(([joint, p]) => [joint, { x: p.x, y: -p.y }])) as typeof at);
 }
 
 /** Small preview of one pose for the pose strip. */
@@ -407,7 +418,7 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
       }
       const rig = anim.poses[index];
       drawEnemyAt(ctx, view, assemblePose(rig, 0, anim.facingCamera, anim.upsideDown), L.enemy, 0);
-      drawHandles(ctx, view, rig, L.hover);
+      drawHandles(ctx, view, rig, L.hover, shownJoints(rig, anim, L.enemy));
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -429,7 +440,7 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
     const { p, radius } = pointerInPose(e);
     const anim = draftRef.current;
     const rig = anim.poses[sel];
-    const hit = handleAt(rig, p, radius);
+    const hit = handleAt(rig, p, radius, shownJoints(rig, anim, enemy));
     if (!hit) return;
     // Remember the pose before the drag so one Undo takes back the whole drag.
     commit(anim);
@@ -443,12 +454,13 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
     const anim = draftRef.current;
     const rig = anim.poses[sel];
     if (dragRef.current) {
-      const next = withPose(anim, sel, moveHandle(rig, dragRef.current, p));
+      // (the joint you see goes to the pointer, wherever the enemy's own limbs put it)
+      const next = withPose(anim, sel, moveShownHandle(rig, dragRef.current, p, (r) => shownJoints(r, anim, enemy)));
       draftRef.current = next;
       setDraft(next);
       return;
     }
-    const hit = handleAt(rig, p, radius);
+    const hit = handleAt(rig, p, radius, shownJoints(rig, anim, enemy));
     if (hit !== hover) setHover(hit);
   };
 
