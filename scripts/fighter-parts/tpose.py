@@ -29,6 +29,9 @@ def layout(spec):
     """Each piece's box in the drawing and where that box goes in spread.jpg (side by side)."""
     at, x = {}, 0
     for name, p in spec['pieces'].items():
+        if p.get('of'):
+            # (part of another piece, drawn over: it shares that piece's joints)
+            p.update({k: spec['pieces'][p['of']][k] for k in ('a', 'b')})
         pts = list(p['poly']) + [(q[0] + dx, q[1] + dy) for poly, dx, dy in p.get('under', ()) for q in poly]
         for j, r in ((p['a'], p.get('ra')), (p['b'], p.get('rb'))):
             if r:
@@ -58,12 +61,14 @@ def joints(spec):
         if name in LIMBS:
             for side, file in (('near', 'spread.jpg'), ('far', 'pieces-far.jpg')):
                 P[side + name] = (None, None, outline, {'src': {'file': file, 'scale': 1, 'a': move(name, p['a']), 'b': move(name, p['b'])}, 'rigid': True, 'flood': 85})
-        elif name.startswith('top'):
+        elif name.startswith('top') or name in ('wing', 'tail', 'plate'):
             # (his top form's head or body, from top-new.png: the same drawing, all but that)
             src = {'file': 'spread.jpg', 'scale': 1, 'a': move(name, p['a']), 'b': move(name, p['b'])}
             if name == 'topTorso':
-                src.update(neck=move(name, spec['neck']), shoulders=dict(zip(('nearShoulder', 'farShoulder'), (move(name, q) for q in spec['shoulders']))))
-            TOP[name] = (outline, {'flood': 85, 'src': src})
+                src.update(neck=move(name, spec.get('top_neck', spec['neck'])), shoulders=dict(zip(('nearShoulder', 'farShoulder'), (move(name, q) for q in spec.get('top_shoulders', spec['shoulders'])))))
+            if name == 'topTorso' and 'top_hips' in spec:
+                src['hips'] = dict(zip(('nearHip', 'farHip'), (move(name, q) for q in spec['top_hips'])))
+            TOP[name] = (outline, {'flood': 85, 'src': src, **({'rigid': True} if name in ('wing', 'tail') else {})})
         else:
             J[name + 'A'], J[name + 'B'] = move(name, p['a']), move(name, p['b'])
             P[name] = (name + 'A', name + 'B', outline, {'flood': 85})
@@ -96,6 +101,11 @@ def build(hero):
     sheets = {'sheet': (art, figure)}
     if top:
         sheets['top'] = (big(cv2.imread(os.path.join(folder, 'top-new.png')))[..., ::-1].astype(float), cv2.GaussianBlur(big(cv2.imread(os.path.join(folder, 'top-mask.png'), 0)), (0, 0), 2) > 127)
+        # (the sheet can be wider, with loose pieces beside the drawing)
+        more = W - sheets['top'][1].shape[1]
+        if more > 0:
+            t, f = sheets['top']
+            sheets['top'] = (np.pad(t, ((0, 0), (0, more), (0, 0))), np.pad(f, ((0, 0), (0, more))))
     ys, xs = np.mgrid[0:H, 0:W].astype(np.float32) / K
     line = spec.get('line', 6)
     area = lambda poly: cv2.fillPoly(np.zeros((H, W), np.uint8), [np.round(np.array(poly, float) * K).astype(np.int32)], 1) > 0
@@ -143,7 +153,10 @@ def build(hero):
     for name, p in spec['pieces'].items():
         x0, y0, x1, y1, x = at[name]
         on_sheet = sheets['top' if name.startswith('top') else 'sheet']
-        rgb, shape = cut(p, *on_sheet)
+        rgb, shape = cut(spec['pieces'][p['of']] if p.get('of') else p, *on_sheet)
+        if p.get('of'):
+            shape &= area(p['poly'])
+            rgb = np.where(shape[..., None], rgb, BG)
         base, whole = np.zeros((H, W, 3)) + BG, np.zeros((H, W), bool)
         for poly, dx, dy in p.get('under', ()):
             r2, s2 = cut({'poly': poly, 'a': p['a'], 'b': p['b'], 'open': p.get('under_open', ())}, *on_sheet)

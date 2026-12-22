@@ -2,6 +2,7 @@ import { EnemyTier, FrequencyBand } from '../types/game';
 import { EnemyPose, FLOOR as FLOOR_Y, Point } from '../game/enemyMotion';
 import { BodyJoints, drawNeonBody, neonHead, neonShape } from './neonBody';
 import { getEnemyStyle } from '../game/enemyStyles';
+import { drawEnemySprite } from './enemySprites';
 
 /**
  * Draws one enemy on top of a shared skeleton pose (see game/enemyMotion.ts),
@@ -506,6 +507,8 @@ function drawUpright(
   flash: boolean,
   inverted: boolean
 ) {
+  // (the enemies Gemini drew: their pieces carry their own gear)
+  if (drawEnemySprite(ctx, pose, band, tier, colors.main, flash, inverted, beat)) return;
   const look = LOOKS[band][tier];
   const front = pose.facingCamera;
   const g: GearEnv = {

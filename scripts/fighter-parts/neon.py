@@ -12,6 +12,8 @@ import sys
 import cv2
 import numpy as np
 
+import enemy_spec
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 BG = np.array([12, 10, 22], float)
 CYAN = np.array([26, 222, 234], float)
@@ -56,6 +58,26 @@ DENIM = [(0, INK), (40, (18, 40, 62)), (72, (32, 70, 106)), (108, (64, 114, 162)
 PATCH = [(0, INK), (60, (104, 42, 44)), (110, (170, 78, 72)), (164, (212, 124, 112))]
 LEATHERY = [(0, INK), (44, (70, 40, 24)), (84, (118, 72, 44)), (126, (164, 110, 72)), (180, (216, 180, 140))]
 GLOW = [(0, INK), (60, (120, 12, 18)), (130, (226, 32, 40)), (236, (255, 96, 80))]
+# (the enemies' own colours: each one stays the colour of its sound, see enemyStyles.ts)
+IRON_RED = [(0, INK), (40, (52, 6, 16)), (84, (104, 10, 28)), (128, (158, 18, 42)), (176, (226, 62, 78))]
+IRON = [(0, INK), (40, (44, 38, 48)), (74, (88, 82, 94)), (116, (146, 142, 154)), (170, (214, 212, 222))]
+# (Gemini drew every enemy in the Titan's brick red, so its own cyan outline could be told from the body: each gets its
+# colour here. The hare's and the eagle's lie in the outline's hue on purpose: the yellow Volt Runner boss is the hare)
+def body(*colours):
+    return [(0, INK), *zip((40, 84, 128, 176), colours)]
+
+
+ROSE_IRON = body((54, 8, 26), (108, 18, 46), (160, 32, 66), (226, 84, 112))
+AMBER_IRON = body((66, 24, 6), (134, 50, 12), (198, 82, 24), (255, 148, 80))
+VIOLET_IRON = body((34, 14, 66), (66, 30, 130), (104, 54, 190), (170, 118, 250))
+ORCHID_IRON = body((60, 12, 74), (116, 26, 142), (170, 48, 204), (232, 122, 255))
+PINK_IRON = body((62, 8, 50), (118, 20, 94), (172, 36, 140), (244, 108, 208))
+CYAN_IRON = body((4, 34, 42), (8, 66, 78), (13, 106, 122), (76, 200, 216))
+MINT_IRON = body((5, 44, 30), (10, 86, 60), (22, 134, 94), (96, 222, 172))
+ICE_IRON = body((40, 62, 76), (82, 116, 134), (136, 176, 196), (222, 244, 252))
+LIME = [(0, INK), (60, (60, 110, 10)), (130, (136, 210, 30)), (190, (200, 255, 80)), (235, (244, 255, 190))]
+AQUA = [(0, INK), (60, (6, 90, 110)), (130, (40, 190, 214)), (190, (130, 240, 252)), (235, (232, 255, 255))]
+IVORY = [(0, INK), (62, (120, 92, 84)), (124, (206, 178, 160)), (176, (255, 236, 220))]
 GREENISH = ('YELLOW', 'BLOND', 'BRONZE', 'FUR', 'CREAMY', 'MANE', 'FLAME', 'STRAW', 'SACK', 'BRAIN')
 # (his guns, drawn nearly black: lifted so they read on the dark stages)
 GUNMETAL = [(0, INK), (34, (62, 74, 88)), (56, (122, 136, 150)), (82, (184, 198, 208)), (118, (242, 248, 251))]
@@ -201,7 +223,7 @@ def flat(hero, cloth, warm, pale=(), own_edge=False, bare=None, src='detailed.jp
     dark = inside & ~(red | green | skin | white | cream) & (top > 24)
     for m, _ in more:
         dark &= ~m
-    which_ones = {'all': top > 24, 'warm': (r - b > 10) & (r > 46), 'strong': (r - b > 62) & (r > 80), 'grey': (sat < 46) & (top > 24), 'blue': (b > r + 8) & (top > 24), 'pale': (b > 0.47 * r) & (r - b > 6) & (r > 60),
+    which_ones = {'all': top > 24, 'warm': (r - b > 10) & (r > 46), 'strong': (r - b > 62) & (r > 80), 'grey': (sat < 46) & (top > 24), 'dull': (sat < 0.27 * top) & (top > 24), 'lamp': (r > 190) & (g > 0.6 * r) & (r - b > 126), 'bone': (r > 112) & (g > 0.78 * r) & (b > 0.52 * r) & (r - b > 16) & (sat > 0.1 * top), 'shine': (low > 205), 'blue': (b > r + 8) & (top > 24), 'pale': (b > 0.47 * r) & (r - b > 6) & (r > 60),
                   'tan': (r - b > 26) & (r > 56), 'rosy': (r > 1.24 * g) & (b > 0.5 * r) & (r > 78), 'russet': (g < 0.63 * r) & (r > 24), 'redder': (r > 1.5 * g) & (r > 80)}
     for ramp, test, polys in areas:
         area = np.zeros((h, w), np.uint8)
@@ -325,6 +347,34 @@ def guns():
         (WOOD, 'all', twice([(36, 886), (222, 884), (292, 866), (332, 862), (322, 906), (268, 978), (196, 962), (120, 1012), (44, 1034)], [(588, 864), (756, 868), (754, 916), (588, 918)]))])
 
 
+def ball_arm(name, metal, size):
+    """The upper arm every enemy has (titan/upper-arm.jpg: an iron ball at the shoulder and one at the elbow, the user's
+    choice), in this one's colour, beside its drawing."""
+    every = twice([(0, 0), (700, 0), (700, 400), (0, 400)])
+    balls = [[(70, 110), (184, 110), (184, 268), (70, 268)], [(568, 110), (604, 110), (604, 268), (470, 268), (462, 230), (462, 150), (480, 110)], [(184, 148), (217, 148), (217, 232), (184, 232)], [(430, 150), (470, 150), (470, 230), (430, 230)]]
+    flat(name, BOOTS, [], no_red=True, src='../titan/upper-arm.jpg', out_name='arms', areas=[(metal, 'all', every), (IRON, 'dull', every), (IRON, 'all', twice(*balls))])
+    beside(name, 'arms', enemy_spec.ARM_BOX, size)
+
+
+def titan():
+    """The Titan (an enemy): from the side (detailed.jpg) and from the front (detailed-top.jpg), and his arm in two pieces."""
+    every = [(0, 0), (864, 0), (864, 1152), (0, 1152)]
+    vents = [[(x - 6, y), (x + w, y - 2), (x + w, y + 26), (x - 6, y + 26)] for x, y, w in ((408, 377, 142), (408, 415, 144), (408, 453, 144))]
+    horns = [(362, 112), (442, 112), (442, 240), (362, 246)], [(526, 126), (586, 126), (586, 240), (528, 238)]
+    eyes = [(464, 244), (494, 246), (490, 266), (466, 264)], [(526, 248), (536, 250), (534, 264), (526, 262)]
+    metal = [(IRON_RED, 'all', twice(every)), (IRON, 'dull', twice(every))]
+    # (bare iron, though the red metal round it shines in it: the knees, the toes and the elbow)
+    bare = [(558, 758), (600, 752), (626, 775), (626, 822), (602, 840), (576, 834), (558, 812)], [(514, 778), (552, 774), (554, 822), (518, 828)], [(284, 758), (352, 758), (358, 840), (284, 842)], [(640, 1002), (684, 992), (700, 1028), (640, 1036)]
+    flat('titan', BOOTS, [], no_red=True, areas=[*metal, (IRON, 'all', twice(*bare)), (IVORY, 'all', twice(*horns)), (FLAME, 'all', twice(*vents)), (WHITE, 'grey', twice(*eyes))])
+    vents = [[(362, y), (516, y), (516, y + 26), (362, y + 26)] for y in (377, 415, 453)]
+    horns = [(310, 118), (386, 118), (386, 246), (310, 246)], [(492, 118), (566, 118), (566, 246), (492, 246)]
+    eyes = [(396, 244), (422, 248), (420, 266), (398, 264)], [(456, 248), (484, 244), (480, 264), (458, 266)]
+    flat('titan', BOOTS, [], no_red=True, src='detailed-top.jpg', out_name='top', areas=[*metal, (IVORY, 'all', twice(*horns)), (FLAME, 'all', twice(*vents)), (WHITE, 'grey', twice(*eyes))])
+    flat('titan', BOOTS, [], no_red=True, src='arms.jpg', out_name='arms', areas=[*metal, (IRON, 'all', twice([(68, 715), (196, 715), (236, 756), (236, 840), (196, 880), (68, 880)]))])
+    beside('titan', 'arms', (50, 230, 830, 930), 0.33)
+    ball_arm('titan', IRON_RED, enemy_spec.TITAN[0])
+
+
 def tin_man():
     """His badge (detailed.jpg), and his chest open on his new heart (detailed-top.jpg: the same drawing, all but that)."""
     all_of_him = [(0, 0), (896, 0), (896, 1112), (0, 1112)]
@@ -347,7 +397,31 @@ def scarecrow():
          areas=[*cloth, (SACK, 'all', twice(sack)), lights, (BRAIN, 'all', twice([(393, 180), (392, 160), (402, 141), (424, 128), (446, 120), (472, 119), (498, 126), (516, 138), (528, 158), (528, 178), (516, 190), (506, 196), (498, 212), (488, 198), (446, 193), (436, 198), (428, 210), (418, 194), (404, 190)]))])
 
 
-OTHERS = {'lion': lion, 'tinMan': tin_man, 'scarecrow': scarecrow}
+def enemy(name, metal, lamp=FLAME, files=(('detailed.jpg', 'sheet'), ('detailed-top.jpg', 'top')), extra=(), walls=(), arms=enemy_spec.HEAVY, knees=(), behind=None):
+    """An enemy drawn in the Titan's brick red, turned its own colour: grey iron stays grey, horns, teeth and blades
+    ivory, and what glows is `lamp`. `knees`: where iron stays bare. `arms`, `behind` (a wing or a tail): see enemy_spec.py. `walls`: gaps in its outline to close (see flat), for the file they name. `extra`: more areas (see flat), over all that, for the file they name."""
+    every = twice([(0, 0), (1300, 0), (1300, 1300), (0, 1300)])
+    for src, out in files:
+        if not os.path.exists(os.path.join(HERE, name, src)):
+            continue
+        flat(name, BOOTS, [], no_red=True, src=src, out_name=out, walls=[(tuple(2 * v for v in p), tuple(2 * v for v in q)) for where, p, q in walls if where == out], areas=[(metal, 'all', every), (IRON, 'dull', every), (IVORY, 'bone', every), (lamp, 'lamp', every), (WHITE, 'shine', every), (IRON, 'all', twice(*(knees or enemy_spec.KNEES))),
+                                                                         *((ramp, test, twice(*polys)) for where, ramp, test, polys in extra if where == out)])
+    # (then its own forearm again, bigger or smaller)
+    upper, box, size = arms
+    ball_arm(name, metal, upper)
+    if box:
+        beside(name, 'sheet', box, size)
+    if behind:
+        picture, box, size = behind
+        flat(name, BOOTS, [], no_red=True, src=f'{picture}.jpg', out_name=picture, areas=[(metal, 'all', every), (IRON, 'dull', every), (IVORY, 'bone', every)])
+        beside(name, picture, box, size)
+
+
+ENEMIES = {
+    'breaker': dict(metal=ROSE_IRON, arms=enemy_spec.GORILLA, knees=[[(808, 545), (846, 536), (872, 562), (868, 596), (842, 606), (810, 598), (798, 572)], [(760, 556), (796, 556), (796, 598), (760, 598)]]), 'rammer': dict(metal=AMBER_IRON), 'warlord': dict(metal=VIOLET_IRON, walls=[('sheet', (563, 270), (565, 302))]), 'ronin': dict(metal=ORCHID_IRON, behind=enemy_spec.FOX_TAIL, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES),
+    'acidDancer': dict(metal=PINK_IRON, lamp=LIME, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'speeder': dict(metal=CYAN_IRON, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'wraith': dict(metal=MINT_IRON, lamp=AQUA, behind=enemy_spec.BAT_WING, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'seraph': dict(metal=ICE_IRON, lamp=AQUA, behind=enemy_spec.EAGLE_WING, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES),
+}
+OTHERS = {'lion': lion, 'tinMan': tin_man, 'scarecrow': scarecrow, 'titan': titan}
 
 
 def saw_face():
@@ -427,8 +501,8 @@ HEROES = {
                       hair=[[(720, 240), (1000, 240), (1078, 350), (1070, 374), (1010, 372), (975, 400), (955, 448), (935, 452), (900, 440), (905, 545), (880, 545), (720, 440)]]),
 }
 if __name__ == '__main__':
-    for hero in sys.argv[1:] or [*HEROES, 'kid', 'stallion', 'sawFace', *OTHERS]:
-        kid() if hero == 'kid' else stallion() if hero == 'stallion' else saw_face() if hero == 'sawFace' else OTHERS[hero]() if hero in OTHERS else flat(hero, **HEROES[hero])
+    for hero in sys.argv[1:] or [*HEROES, 'kid', 'stallion', 'sawFace', *OTHERS, *ENEMIES]:
+        kid() if hero == 'kid' else stallion() if hero == 'stallion' else saw_face() if hero == 'sawFace' else OTHERS[hero]() if hero in OTHERS else enemy(hero, **ENEMIES[hero]) if hero in ENEMIES else flat(hero, **HEROES[hero])
         if hero == 'theOne':
             # (his coat's skirt, a prop: cut_props.py)
             flat(hero, LEATHER, [], src='coat.jpg', out_name='coat')

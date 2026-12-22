@@ -39,6 +39,13 @@ export const ENEMY_STYLES: Record<FrequencyBand, Record<EnemyTier, EnemyStyle>> 
   },
 };
 
+/** The enemies drawn from Gemini's art, and the name of their pieces (heroParts.ts, public/fighters/<name>/) */
+export const ENEMY_ART: Record<FrequencyBand, Partial<Record<EnemyTier, string>>> = {
+  sub: { 1: 'titan', 2: 'breaker', 3: 'rammer' },
+  bass: { 1: 'warlord', 2: 'ronin', 3: 'acidDancer' },
+  high: { 1: 'speeder', 2: 'wraith', 3: 'seraph' },
+};
+
 export const BAND_LABELS: Record<FrequencyBand, string> = {
   sub: 'Kick / Sub',
   bass: 'Bassline',

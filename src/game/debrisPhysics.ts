@@ -1,5 +1,6 @@
 import type { EnemyPose, Point } from './enemyMotion';
 import { LIMB_WIDTH, TORSO_WIDTH } from './bodyProportions';
+import { HERO_PARTS } from './heroParts';
 
 /**
  * Rigid-body physics for the pieces enemies shatter into.
@@ -50,6 +51,17 @@ export interface DebrisPiece {
   restTime?: number;
   /** True once it has ridden a conveyor belt (it then gets time to reach the pit) */
   rodeBelt?: boolean;
+  /** The struck enemy's own drawn piece, in place of a plain stick (see ENEMY_ART) */
+  art?: DebrisArt;
+}
+
+export interface DebrisArt {
+  /** Whose pieces (heroParts.ts) */
+  who: string;
+  part: 'head' | 'torso' | 'topHead' | 'topTorso' | 'nearUpperArm' | 'nearForearm' | 'nearThigh' | 'nearShin' | 'wing' | 'tail';
+  scale: number;
+  /** Which way the enemy faced */
+  flip: 1 | -1;
 }
 
 export interface DebrisWorld {
@@ -334,6 +346,8 @@ export interface ShatterOptions {
   limbScale?: number;
   color: string;
   accent: string;
+  /** The name of this enemy's drawn pieces, if it has any (see ENEMY_ART) */
+  art?: string;
   /** Does this enemy carry a long blade? Adds a spinning weapon piece. */
   hasBlade: boolean;
   /** Overall blow strength: ~1 for OK, up to ~2.5 for PERFECT at high combo */
@@ -419,19 +433,44 @@ export function shatterEnemy(opts: ShatterOptions, nextId: () => number): Debris
   const sc = opts.scale;
   // Pieces are as thick as the limbs drawn on screen (radius = half the width).
   const thick = sc * (opts.limbScale ?? 1) * 0.5;
-  make('circle', 'head', sk.head.x, sk.head.y, 0, 0, 9 * sc, opts.color);
-  bone(sk.chest, sk.pelvis, 'torso', TORSO_WIDTH * thick);
-  const frontUpperArm = bone(sk.frontShoulder, sk.frontElbow, 'limb', LIMB_WIDTH.upperArm * thick);
-  const frontForearm = bone(sk.frontElbow, sk.frontHand, 'limb', LIMB_WIDTH.forearm * thick);
-  bone(sk.backShoulder, sk.backElbow, 'limb', LIMB_WIDTH.upperArm * thick);
-  const backForearm = bone(sk.backElbow, sk.backHand, 'limb', LIMB_WIDTH.forearm * thick);
-  bone(sk.pelvis, sk.frontKnee, 'limb', LIMB_WIDTH.thigh * thick);
-  bone(sk.frontKnee, sk.frontFoot, 'limb', LIMB_WIDTH.shin * thick);
-  bone(sk.pelvis, sk.backKnee, 'limb', LIMB_WIDTH.thigh * thick);
-  bone(sk.backKnee, sk.backFoot, 'limb', LIMB_WIDTH.shin * thick);
+  // The enemy's own drawn piece for each bone, when it has them
+  const draw = (piece: DebrisPiece, part: DebrisArt['part']) => {
+    if (opts.art) piece.art = { who: opts.art, part, scale: sc, flip: opts.facing < 0 ? -1 : 1 };
+    return piece;
+  };
+  // Its wings or its tail, behind the rest: they point back as they do in the air (see drawBehind in enemySprites.ts)
+  const behind = (part: 'wing' | 'tail', from: Point, angle: number, mirrored: boolean) => {
+    const parts = opts.art ? HERO_PARTS[opts.art] : undefined;
+    const picture = parts?.[part];
+    if (!parts || !picture) return;
+    const px = (q: { a: readonly number[]; b: readonly number[] }) => Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]);
+    // (at the size it has next to the chest)
+    const len = (Math.hypot(sk.chest.x - sk.pelvis.x, sk.chest.y - sk.pelvis.y) * px(picture)) / px(parts.torso);
+    const piece = draw(bone(from, { x: from.x + Math.cos(angle) * len * opts.facing, y: from.y + Math.sin(angle) * len }, 'limb', LIMB_WIDTH.thigh * thick), part);
+    if (mirrored) piece.art!.flip = piece.art!.flip === 1 ? -1 : 1;
+  };
+  behind('wing', sk.chest, p.facingCamera ? -0.55 : Math.PI + 1.05, !p.facingCamera);
+  behind('wing', sk.chest, Math.PI + (p.facingCamera ? 0.55 : 0.5), true);
+  behind('tail', sk.pelvis, Math.PI + 0.4, true);
+  const front = p.facingCamera && (!opts.art || !!HERO_PARTS[opts.art]?.topTorso);
+  const headPiece = draw(make('circle', 'head', sk.head.x, sk.head.y, 0, 0, 9 * sc, opts.color), front ? 'topHead' : 'head');
+  // (a drawn head points up from its neck: its bone runs from the chest to the head)
+  if (opts.art) headPiece.angle = Math.atan2(sk.head.y - sk.chest.y, sk.head.x - sk.chest.x);
+  // (a drawn chest's bone runs up from the pelvis)
+  if (opts.art) draw(bone(sk.pelvis, sk.chest, 'torso', TORSO_WIDTH * thick), front ? 'topTorso' : 'torso');
+  else bone(sk.chest, sk.pelvis, 'torso', TORSO_WIDTH * thick);
+  const frontUpperArm = draw(bone(sk.frontShoulder, sk.frontElbow, 'limb', LIMB_WIDTH.upperArm * thick), 'nearUpperArm');
+  const frontForearm = draw(bone(sk.frontElbow, sk.frontHand, 'limb', LIMB_WIDTH.forearm * thick), 'nearForearm');
+  draw(bone(sk.backShoulder, sk.backElbow, 'limb', LIMB_WIDTH.upperArm * thick), 'nearUpperArm');
+  const backForearm = draw(bone(sk.backElbow, sk.backHand, 'limb', LIMB_WIDTH.forearm * thick), 'nearForearm');
+  draw(bone(sk.pelvis, sk.frontKnee, 'limb', LIMB_WIDTH.thigh * thick), 'nearThigh');
+  draw(bone(sk.frontKnee, sk.frontFoot, 'limb', LIMB_WIDTH.shin * thick), 'nearShin');
+  draw(bone(sk.pelvis, sk.backKnee, 'limb', LIMB_WIDTH.thigh * thick), 'nearThigh');
+  draw(bone(sk.backKnee, sk.backFoot, 'limb', LIMB_WIDTH.shin * thick), 'nearShin');
 
   let weapon: DebrisPiece | undefined;
-  if (opts.hasBlade) {
+  // (a drawn enemy's blade is part of its forearm)
+  if (opts.hasBlade && !opts.art) {
     // Blade continues on from the forearm.
     const fx = sk.frontHand.x - sk.frontElbow.x;
     const fy = sk.frontHand.y - sk.frontElbow.y;
