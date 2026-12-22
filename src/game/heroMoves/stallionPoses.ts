@@ -4,7 +4,7 @@ import type { HeroPoseEdit } from '../heroPoses';
 /**
  * The Stallion poses drawn in the Pose Studio by the designer. They replace
  * the built-in keyframes of the moves named here (see stallion.ts); each
- * pose keeps the hit effect of the keyframe it replaces.
+ * pose keeps the hit effect of the keyframe it replaces. (In the three hooks only the elbow is turned: it bent backwards.)
  */
 
 /** A studio rig: joint positions, plus which way each elbow and knee bends (front arm, back arm, front leg, back leg). */
@@ -46,14 +46,14 @@ export const STALLION_POSE_EDITS: Record<string, HeroPoseEdit> = {
     ms: [0, 100],
     poses: [
       pose({ pelvis: { x: 12, y: 27.1 }, chest: { x: 23.2, y: -0.7 }, head: { x: 29.5, y: -25.9 }, frontHand: { x: 65.1, y: 10.9 }, backHand: { x: 24.3, y: -3.4 }, frontFoot: { x: 26, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
-      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [-1, 1, -1, -1]),
+      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
     ],
   },
   'Bob and Weave': {
     ms: [0, 120],
     poses: [
       pose({ pelvis: { x: 8.1, y: 29.5 }, chest: { x: 23.1, y: 3.5 }, head: { x: 39.8, y: -16.4 }, frontHand: { x: 30.5, y: 1.2 }, backHand: { x: 53.4, y: 21.3 }, frontFoot: { x: 26, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
-      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [-1, 1, -1, -1]),
+      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
     ],
   },
   'Overhand Right': {
@@ -74,7 +74,7 @@ export const STALLION_POSE_EDITS: Record<string, HeroPoseEdit> = {
     ms: [0, 100, 100],
     poses: [
       pose({ pelvis: { x: 4, y: 26 }, chest: { x: 16.2, y: -1.4 }, head: { x: 26.8, y: -25.2 }, frontHand: { x: 57, y: -18.8 }, backHand: { x: 54.9, y: 4.4 }, frontFoot: { x: 26, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
-      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [-1, 1, -1, -1]),
+      pose({ pelvis: { x: 4, y: 14 }, chest: { x: 9.2, y: -15.5 }, head: { x: 11, y: -41.5 }, frontHand: { x: 43.5, y: 0.7 }, backHand: { x: 10.3, y: -18.2 }, frontFoot: { x: 22, y: 68 }, backFoot: { x: -18, y: 68 } }, [1, 1, -1, -1]),
       pose({ pelvis: { x: 6, y: 16 }, chest: { x: 17.2, y: -11.8 }, head: { x: 27, y: -35.9 }, frontHand: { x: 24.6, y: -14.2 }, backHand: { x: 56.2, y: -12.3 }, frontFoot: { x: 30, y: 68 }, backFoot: { x: -14, y: 68 } }, [1, 1, -1, -1]),
     ],
   },

@@ -191,8 +191,10 @@ function blendLeg(pelvis: Point, a: { hip: Point; knee: Point; foot: Point }, b:
   if (from * to >= 0 && past > 16) return solveTwoBone(pelvis, lerpPoint(a.foot, b.foot, t), LIMB.thigh, LIMB.shin, from || to || bendOf(a.hip, a.foot, a.knee));
   const joint = swing(pelvis, polar(a.hip, a.knee), polar(b.hip, b.knee), t);
   const end = swing(joint, polar(a.knee, a.foot), polar(b.knee, b.foot), t);
-  // (kept off the floor's far side)
-  return end.y <= FLOOR ? { joint, end } : solveTwoBone(pelvis, { x: end.x, y: FLOOR }, LIMB.thigh, LIMB.shin, bendOf(pelvis, end, joint));
+  // (a leg that would go through the floor is seen from its end as it turns past: shorter, at the same angles)
+  const short = end.y > FLOOR ? (FLOOR - pelvis.y) / (end.y - pelvis.y) : 1;
+  const toward = (p: Point): Point => ({ x: pelvis.x + (p.x - pelvis.x) * short, y: pelvis.y + (p.y - pelvis.y) * short });
+  return { joint: toward(joint), end: toward(end) };
 }
 
 /**
