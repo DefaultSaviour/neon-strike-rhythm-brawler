@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clipboard, Copy, FlipHorizontal, Play, RotateCcw, Save, Square, Trash2, Undo2, X } from 'lucide-react';
 import { AttackMove, SkeletonPose } from '../types/game';
 import { assemblePose, PoseRig } from '../game/enemyMotion';
-import { DragHandle, handleAt, MAX_POSES, mirrorRig, moveHandle } from '../game/customAnimation';
+import { DragHandle, handleAt, MAX_POSES, mirrorRig, moveShownHandle } from '../game/customAnimation';
 import { HeroDefinition, HeroId, HEROES } from '../game/heroes';
 import {
   applyEdit,
@@ -14,12 +14,14 @@ import {
   HeroPoseLibrary,
   POSE_MS_OPTIONS,
   STANCE_SLOT,
+  stanceFrom,
 } from '../game/heroPoses';
 import { getSavedHeroPoses, setSavedHeroPoses } from '../game/heroPoseLibrary';
 import { comboDuration, comboFrame } from '../game/combo';
 import { keyToPlayerPose } from '../game/heroMoves/poseBuilder';
+import { markKey, markWideArms } from '../game/openArms';
 import { FIGHTER_TIERS, fighterTier } from '../game/fighterTier';
-import { drawFighter, drawSlashCrescent } from './fighterArt';
+import { drawFighter, drawnJoints, drawSlashCrescent } from './fighterArt';
 import { studioView } from './studioView';
 import { drawBackdrop, drawHandles, Guard, HANDLE_HINTS, SmallButton, useAskFirst } from './studioShared';
 
@@ -57,6 +59,19 @@ function withEditPose(edit: HeroPoseEdit, index: number, rig: PoseRig): HeroPose
 /** A pose as the hero's own skeleton. */
 const playerPose = (rig: PoseRig): SkeletonPose => keyToPlayerPose({ pose: assemblePose(rig, 0, false), ms: 0 });
 
+/** One pose of a slot as the game shows it: with its hit effect, its weapon and his own way of holding his arms. */
+function gamePose(hero: HeroDefinition, slot: string, edit: HeroPoseEdit, index: number): SkeletonPose {
+  const rig = edit.poses[index];
+  const move = findMove(hero, slot);
+  if (!move?.sequence) return slot === STANCE_SLOT ? stanceFrom(hero.idlePose, rig) : playerPose(rig);
+  const key = applyEdit(move, edit).sequence!.filter((k) => !k.hold)[index];
+  return key ? keyToPlayerPose(markKey(hero.id, key, keyToPlayerPose)) : playerPose(rig);
+}
+
+/** Where the joints are on the fighter as he is drawn in this pose (undefined until his drawings load) */
+const shownJoints = (hero: HeroDefinition, slot: string, edit: HeroPoseEdit, index: number) =>
+  drawnJoints(gamePose(hero, slot, edit, index), hero.id, tierLook(slotTier(hero, slot)).tier.ascended);
+
 /** The combo tier (1 to 5) a slot belongs to: the stance shows the first tier's look */
 const slotTier = (hero: HeroDefinition, slot: string): number => (slot === STANCE_SLOT ? 1 : findMove(hero, slot)?.tier ?? 1);
 
@@ -77,7 +92,7 @@ function drawHeroAt(ctx: CanvasRenderingContext2D, view: ReturnType<typeof studi
   ctx.restore();
 }
 
-function HeroThumb({ rig, hero, tier }: { rig: PoseRig; hero: HeroId; tier: number }) {
+function HeroThumb({ edit, index, hero, slot, tier }: { edit: HeroPoseEdit; index: number; hero: HeroDefinition; slot: string; tier: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -90,8 +105,8 @@ function HeroThumb({ rig, hero, tier }: { rig: PoseRig; hero: HeroId; tier: numb
     c.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    drawHeroAt(ctx, studioView(w, h), playerPose(rig), hero, tier, 1, false);
-  }, [rig, hero, tier]);
+    drawHeroAt(ctx, studioView(w, h), gamePose(hero, slot, edit, index), hero.id, tier, 1, false);
+  }, [edit, index, hero, slot, tier]);
   return <canvas ref={ref} style={{ width: 56, height: 68 }} />;
 }
 
@@ -292,9 +307,9 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
         const move = findMove(h0, L.slot);
         if (move?.sequence) {
           const built = applyEdit(move, edit);
-          const keys = built.sequence!;
+          const keys = built.sequence!.map((k) => markKey(L.heroId, k, keyToPlayerPose));
           // (a tier 4 move goes back to the pose the fighter holds through tier 4, as in the game)
-          const rest = move.restPose ?? h0.idlePose;
+          const rest = findMove(markWideArms(h0, keyToPlayerPose), L.slot)?.restPose ?? h0.idlePose;
           const total = comboDuration(keys) + LOOP_PAUSE_SEC;
           const t = ((now - L.playStart) / 1000) % total;
           const f = comboFrame(t, rest, keys, rest, 0, (p) => p);
@@ -303,18 +318,12 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
         return;
       }
       if (L.onion && edit.poses.length > 1 && index > 0) {
-        drawHeroAt(ctx, view, playerPose(edit.poses[index - 1]), L.heroId, tier, 0.18, false);
+        drawHeroAt(ctx, view, gamePose(h0, L.slot, edit, index - 1), L.heroId, tier, 0.18, false);
       }
       const rig = edit.poses[index];
       // Show the hit effect on this pose, as the game will.
-      const move = findMove(h0, L.slot);
-      let pose = playerPose(rig);
-      if (move?.sequence) {
-        const built = applyEdit(move, edit).sequence!.filter((k) => !k.hold);
-        if (built[index]) pose = keyToPlayerPose(built[index]);
-      }
-      drawHeroAt(ctx, view, pose, L.heroId, tier);
-      drawHandles(ctx, view, rig, L.hover);
+      drawHeroAt(ctx, view, gamePose(h0, L.slot, edit, index), L.heroId, tier);
+      drawHandles(ctx, view, rig, L.hover, shownJoints(h0, L.slot, edit, index));
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -334,7 +343,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
       return;
     }
     const { p, radius } = pointerInPose(e);
-    const hit = handleAt(draftRef.current.poses[sel], p, radius);
+    const hit = handleAt(draftRef.current.poses[sel], p, radius, shownJoints(hero, slot, draftRef.current, sel));
     if (!hit) return;
     commit(draftRef.current);
     dragRef.current = hit;
@@ -347,12 +356,14 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
     const edit = draftRef.current;
     const rig = edit.poses[sel];
     if (dragRef.current) {
-      const next = withEditPose(edit, sel, moveHandle(rig, dragRef.current, p, HERO_HIP_LIMITS));
+      // (the joint you see goes to the pointer, wherever his own limbs put it)
+      const shown = (r: PoseRig) => shownJoints(hero, slot, withEditPose(edit, sel, r), sel);
+      const next = withEditPose(edit, sel, moveShownHandle(rig, dragRef.current, p, shown, HERO_HIP_LIMITS));
       draftRef.current = next;
       setDraft(next);
       return;
     }
-    const hit = handleAt(rig, p, radius);
+    const hit = handleAt(rig, p, radius, shownJoints(hero, slot, edit, sel));
     if (hit !== hover) setHover(hit);
   };
 
@@ -558,7 +569,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
                 i === sel ? 'border-cyan-400 bg-cyan-400/10' : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
               }`}
             >
-              <HeroThumb rig={rig} hero={heroId} tier={currentTier || 1} />
+              <HeroThumb edit={draft} index={i} hero={hero} slot={slot} tier={currentTier || 1} />
               <span className="text-[10px] text-slate-400">{isStance ? 'Stance' : i === 0 ? 'Hit' : `Pose ${i + 1}`}</span>
             </button>
           ))}

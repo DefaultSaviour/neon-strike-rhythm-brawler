@@ -293,6 +293,29 @@ export function heroDrawnPose(hero: string, pose: SkeletonPose, facing: 1 | -1, 
 }
 
 /**
+ * Where this fighter's legs are really drawn for a pose from heroDrawnPose: his own thighs and shins keep their length,
+ * so a knee and a foot can be short of the pose's, or past them.
+ */
+export function heroDrawnLeg(hero: string, pose: SkeletonPose, side: 'near' | 'far', top = false, front = false): { knee: Pt; foot: Pt } {
+  let [hip, k, f] = side === 'near' ? [pose.leftHip, pose.leftKnee, pose.leftFoot] : [pose.rightHip, pose.rightKnee, pose.rightFoot];
+  // (an enemy seen from the front: each leg has its own hip on the body)
+  const own = front && HERO_PARTS[hero].topTorso?.[side === 'near' ? 'nearHip' : 'farHip'];
+  if (own) {
+    const at = onTorso(hero, pose, own, 1, 'topTorso');
+    const [dx, dy] = [at.x - hip.x, at.y - hip.y];
+    [hip, k, f] = [at, { x: k.x + dx, y: k.y + dy }, { x: f.x + dx, y: f.y + dy }];
+  }
+  const knee = limbEnd(hero, limbIn(hero, side === 'near' ? 'nearThigh' : 'farThigh', top), hip, k);
+  return { knee, foot: limbEnd(hero, limbIn(hero, side === 'near' ? 'nearShin' : 'farShin', top), knee, { x: f.x + knee.x - k.x, y: f.y + knee.y - k.y }) };
+}
+
+/** The same for an arm whose shoulder is already where it is drawn (an enemy's: see fromShoulders in enemySprites.ts) */
+export function heroDrawnArmFrom(hero: string, shoulder: Pt, elbow: Pt, hand: Pt): { elbow: Pt; hand: Pt } {
+  const e = limbEnd(hero, 'nearUpperArm', shoulder, elbow);
+  return { elbow: e, hand: limbEnd(hero, 'nearForearm', e, { x: hand.x + e.x - elbow.x, y: hand.y + e.y - elbow.y }) };
+}
+
+/**
  * Draw a part between world points A and B (its joints `a` and `b` in the picture land on them).
  * `flip` mirrors it across the bone; `uniform` keeps its proportions instead of stretching it.
  */

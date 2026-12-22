@@ -1,7 +1,7 @@
 import type { EnemyTier, FrequencyBand, SkeletonPose } from '../types/game';
 import { FLOOR, type EnemyPose } from '../game/enemyMotion';
 import { ENEMY_ART } from '../game/enemyStyles';
-import { drawHeroPieceAt, drawHeroSpriteBody, heroPieceReady, heroDrawnArm, heroSpritesReady, heroStanding, heroTorsoPoint, SILHOUETTE } from './heroSprites';
+import { drawHeroPieceAt, drawHeroSpriteBody, heroPieceReady, heroDrawnArm, heroDrawnArmFrom, heroDrawnLeg, heroHeadMiddle, heroSpritesReady, heroStanding, heroTorsoPoint, SILHOUETTE } from './heroSprites';
 import { HERO_PARTS } from '../game/heroParts';
 
 /**
@@ -116,6 +116,31 @@ function seeThrough(ctx: Ctx, draw: (g: Ctx) => void, glow?: { blur: number; col
 function drawnPose(art: string, pose: EnemyPose, inverted: boolean): SkeletonPose {
   const skeleton = fromShoulders(art, enemySkeleton(pose), pose.facingCamera);
   return inverted ? onHands(art, skeleton) : heroStanding(art, skeleton);
+}
+
+/**
+ * Every joint you can drag in the Pose Studio, where it is on the drawn enemy. `pose` is the right way up; `inverted`: a
+ * handstand, drawn the right way up and then turned over. Undefined without pictures, or until they load.
+ */
+export function enemyJoints(pose: EnemyPose, band: FrequencyBand, tier: EnemyTier, inverted: boolean) {
+  const art = ENEMY_ART[band][tier];
+  if (!art || !heroSpritesReady(art)) return undefined;
+  const p = drawnPose(art, pose, inverted);
+  const near = { ...heroDrawnArmFrom(art, p.leftShoulder, p.leftElbow, p.leftHand), ...heroDrawnLeg(art, p, 'near', false, pose.facingCamera) };
+  const far = { ...heroDrawnArmFrom(art, p.rightShoulder, p.rightElbow, p.rightHand), ...heroDrawnLeg(art, p, 'far', false, pose.facingCamera) };
+  return {
+    head: heroHeadMiddle(art, p, 1),
+    chest: p.chest,
+    pelvis: p.pelvis,
+    frontElbow: near.elbow,
+    frontHand: near.hand,
+    backElbow: far.elbow,
+    backHand: far.hand,
+    frontKnee: near.knee,
+    frontFoot: near.foot,
+    backKnee: far.knee,
+    backFoot: far.foot,
+  };
 }
 
 /**
