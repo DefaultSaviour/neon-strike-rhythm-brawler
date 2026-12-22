@@ -1,9 +1,10 @@
-"""Cut Gemini's arms-out Neon Striker into parts with see-through backgrounds, and write their joint anchors.
+"""Cut the Neon Striker's headband out of Gemini's first drawing of him, with a see-through background. (His body is cut
+like every other fighter's: scripts/fighter-parts/striker.)
 
 Usage (from the project root):
-  python scripts/striker-parts/cut_parts.py scripts/striker-parts/gemini-spread.jpg public/fighters/striker src/game/strikerParts.ts
+  python scripts/striker-parts/cut_parts.py scripts/striker-parts/gemini-spread.jpg public/fighters/striker
+Its knot and tip, printed at the end, go in src/game/strikerParts.ts.
 """
-import json
 import sys
 from collections import deque
 
@@ -11,9 +12,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, __file__.rsplit('\\', 1)[0].rsplit('/', 1)[0])
-from joints import J, PARTS, SCARF, SCARF_POLY  # noqa: E402
+from joints import SCARF, SCARF_POLY  # noqa: E402
 
-src, out_dir, ts_out = sys.argv[1], sys.argv[2], sys.argv[3]
+src, out_dir = sys.argv[1], sys.argv[2]
 SHRINK = 2  # saved at half size: plenty for the screen, lighter on phones
 img = np.asarray(Image.open(src).convert('RGB')).astype(np.float32)
 H, W, _ = img.shape
@@ -75,11 +76,6 @@ def cut(poly, keep_pixel=None):
     return im, (x0, y0)
 
 
-def not_pink(c):
-    r, g, b = c[..., 0], c[..., 1], c[..., 2]
-    return ~((r > 110) & (r > g + 60) & (r >= b))
-
-
 def pink(c):
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
     return (r > g + 22) & (r > 30)
@@ -89,36 +85,6 @@ def local(p, origin):
     return [round((p[0] - origin[0]) / SHRINK, 2), round((p[1] - origin[1]) / SHRINK, 2)]
 
 
-data = {}
-for name, (a, b, poly) in PARTS.items():
-    im, origin = cut(poly, not_pink)
-    im.save(f'{out_dir}/{name}.png')
-    data[name] = {'w': im.width, 'h': im.height, 'a': local(J[a], origin), 'b': local(J[b], origin)}
-    print(name, im.size)
 im, origin = cut(SCARF_POLY, pink)
 im.save(f'{out_dir}/scarf.png')
-data['scarf'] = {'w': im.width, 'h': im.height, 'a': local(SCARF[0], origin), 'b': local(SCARF[-1], origin)}
-print('scarf', im.size)
-
-# Where the core gem sits on the torso (pulses with the bass)
-gem = (860, 680)
-tx, ty = PARTS['torso'][2][0]
-torso_origin = None
-# recompute the torso origin the same way cut() does
-inside = poly_mask(PARTS['torso'][2])
-ys, xs = np.nonzero(inside)
-torso_origin = (max(0, xs.min() - 2), max(0, ys.min() - 2))
-data['torso']['gem'] = local(gem, torso_origin)
-
-with open(ts_out, 'w', newline='\n') as f:
-    f.write('/**\n')
-    f.write(" * The Neon Striker's parts, cut from Gemini's arms-out drawing (scripts/striker-parts/gemini-spread.jpg)\n")
-    f.write(' * by a script: each is a picture in public/fighters/striker/, hung between two joints.\n')
-    f.write(' * `a` and `b` are where those joints sit in the picture (pixels); `gem` is the core gem on the torso.\n')
-    f.write(' * Generated: edit the cutting script, not this file.\n')
-    f.write(' */\n')
-    f.write('export interface StrikerPart {\n  w: number;\n  h: number;\n  a: [number, number];\n  b: [number, number];\n  gem?: [number, number];\n}\n\n')
-    f.write('export const STRIKER_PARTS = ')
-    f.write(json.dumps(data, indent=2))
-    f.write(' as const satisfies Record<string, StrikerPart>;\n')
-print('wrote', ts_out)
+print('scarf', im.size, 'a', local(SCARF[0], origin), 'b', local(SCARF[-1], origin))

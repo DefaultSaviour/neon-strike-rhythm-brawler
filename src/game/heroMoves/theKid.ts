@@ -1,6 +1,8 @@
 import { AttackMove, SkeletonPose } from '../../types/game';
-import { FLOOR } from '../enemyMotion';
-import { buildFighterPose, buildKey, comboMove, FighterSpec, LimbAngles, withHolds } from './poseBuilder';
+import { assemblePose, FLOOR } from '../enemyMotion';
+import { applyEdit, editFromMove } from '../heroPoses';
+import { KID_POSE_EDITS } from './kidPoses';
+import { buildFighterPose, buildKey, comboMove, FighterSpec, keyToPlayerPose, LimbAngles, withHolds } from './poseBuilder';
 
 /**
  * THE KID: the underdog karate student from the 80s martial-arts films:
@@ -13,8 +15,8 @@ import { buildFighterPose, buildKey, comboMove, FighterSpec, LimbAngles, withHol
  * Built the round-one way: each move is ONE clear idea in a few big poses,
  * every hit is held for a beat (withHolds), and the hips stay near the
  * centre. 25 combos over the 5 tiers (5, 5, 8, 4, 3); the first keyframe is
- * the hit. Tier 4 is his twist: he goes up on one leg in the crane, arms
- * spread like wings, and stays there. Every hit is the crane kick, and he
+ * the hit. Tier 4 is his twist: he goes up on one leg in the crane, both
+ * arms raised overhead, and stays there. Every hit is the crane kick, and he
  * comes back down into the crane, never into his normal stance.
  *
  * Angles: 0 deg = toward the enemy, 90 = down, -90 = up, 180 = back. Feet
@@ -73,38 +75,32 @@ const crane = (ms: number): Key => ({ ms, pelvis: { x: 0, y: 8 }, lean: 0, front
 /** A low crouch with both palms down, sanding the floor. */
 const sandLow = { pelvis: { x: 2, y: 34 }, frontLeg: { x: 28, y: F }, backLeg: { x: -20, y: F } };
 
-/** The crane kick itself: he springs off the standing leg and the raised foot snaps out, arms still spread. */
-const craneKick = (deg = -30, extra: Partial<Key> = {}): Key => ({
-  pelvis: { x: 2, y: 2 },
-  lean: -14,
-  frontArm: wingFront,
-  backArm: wingBack,
-  frontLeg: { upper: deg + 5, lower: deg - 5 },
-  backLeg: tucked,
-  trail: { from: 'frontFoot', reach: 20, curve: -14 },
-  ...extra,
-});
-/** The same foot snapping out without the jump: still standing on the back leg. */
-const craneSnap = (deg = -6, extra: Partial<Key> = {}): Key => ({
+/** Tier 4's crane (the user's poses from the Pose Studio): both arms raised overhead, fists up, standing tall. */
+const armsUpFront: LimbAngles = { upper: -76, lower: -66 };
+const armsUpBack: LimbAngles = { upper: -66, lower: -70 };
+/** Tier 4 between kicks: up on one leg, the front knee raised and its foot hanging, arms overhead. */
+const highCrane = (ms: number): Key => ({ ms, pelvis: { x: 0, y: 8 }, lean: 0, frontArm: armsUpFront, backArm: armsUpBack, frontLeg: { upper: 32, lower: 99 }, backLeg: { x: -4, y: F } });
+/** Tier 4's kick: still on the standing leg, the raised foot snaps straight out at hip height, arms still overhead. */
+const highCraneKick = (): Key => ({
   pelvis: { x: 0, y: 8 },
-  lean: -10,
-  frontArm: wingFront,
-  backArm: wingBack,
-  frontLeg: kick(deg),
-  backLeg: { x: -2, y: F },
+  lean: 0,
+  frontArm: armsUpFront,
+  backArm: armsUpBack,
+  frontLeg: { upper: 0, lower: -3 },
+  backLeg: { x: 6, y: F },
   trail: { from: 'frontFoot', reach: 18 },
-  ...extra,
 });
 
-/** Tier 4 between kicks: the crane. */
-export const KID_CRANE: SkeletonPose = buildFighterPose(crane(0), TRAIL);
+/** Tier 4 between kicks: the crane, as the designer drew it in the Pose Studio (the end of The Crane in kidPoses.ts). */
+const CRANE_RIG = KID_POSE_EDITS['The Crane'].poses.at(-1)!;
+export const KID_CRANE: SkeletonPose = keyToPlayerPose({ pose: assemblePose(CRANE_RIG, 0, false), ms: 0 });
 
-/** One crane kick: it always ends back in the crane, and he waits there. */
-function fromTheCrane(name: string, description: string, keys: Key[]): AttackMove {
-  return { ...combo(4, name, description, [...keys, crane(170)]), restPose: KID_CRANE };
+/** Tier 4: every move is the same crane kick, and it always ends back in the crane, where he waits. */
+function fromTheCrane(name: string, description: string): AttackMove {
+  return { ...combo(4, name, description, [highCraneKick(), highCrane(170)]), restPose: KID_CRANE };
 }
 
-export const THE_KID_MOVES: AttackMove[] = [
+const BUILT_MOVES: AttackMove[] = [
   // ======================= Tier 1: the basics =======================
   combo(1, 'Lunge Punch', 'Steps through and drives the lead fist straight out', [lungePunch(), ready(150)]),
   combo(1, 'Reverse Punch', 'The rear fist fires from the hip as the lead one snaps back', [reversePunch(), ready(150)]),
@@ -162,10 +158,10 @@ export const THE_KID_MOVES: AttackMove[] = [
   ]),
 
   // ================= Tier 4: the crane =================
-  fromTheCrane('The Crane', 'Springs off the standing leg and snaps the raised foot up into their face', [craneKick()]),
-  fromTheCrane('Crane Snap', 'Stays on the standing leg and flicks the raised foot straight out', [craneSnap()]),
-  fromTheCrane('High Crane', 'Jumps higher and kicks right up over their head', [craneKick(-52, { pelvis: { x: 2, y: -8 } })]),
-  fromTheCrane('Double Crane', 'A flick of the foot, then the jumping kick straight behind it', [craneSnap(4), { ms: 110, ...craneKick() }]),
+  fromTheCrane('The Crane', 'Arms high, up on one leg, and the raised foot snaps straight out'),
+  fromTheCrane('Crane Snap', 'Stays on the standing leg and flicks the raised foot straight out'),
+  fromTheCrane('High Crane', 'Never comes down: another snap of the raised foot from the crane'),
+  fromTheCrane('Double Crane', 'The crane kick again, before they have seen the first one'),
 
   // ================= Tier 5: the tournament =================
   combo(5, 'Crane Kick', 'Rises onto one leg with his arms spread like wings, then the kick nobody sees coming', [
@@ -184,3 +180,14 @@ export const THE_KID_MOVES: AttackMove[] = [
     crane(220),
   ]),
 ];
+
+/**
+ * The moves, with the poses the designer drew in the Pose Studio (kidPoses.ts) in place of the built ones. Tier 4
+ * moves the designer didn't draw end in the drawn crane, where every tier 4 move waits.
+ */
+export const THE_KID_MOVES: AttackMove[] = BUILT_MOVES.map((m) => {
+  if (KID_POSE_EDITS[m.name]) return applyEdit(m, KID_POSE_EDITS[m.name]);
+  if (m.tier !== 4) return m;
+  const edit = editFromMove(m);
+  return applyEdit(m, { ...edit, poses: [...edit.poses.slice(0, -1), CRANE_RIG] });
+});

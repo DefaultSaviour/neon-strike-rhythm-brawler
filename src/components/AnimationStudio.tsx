@@ -40,7 +40,7 @@ import { getEnemyStyle } from '../game/enemyStyles';
 import { SIGNATURE_DANCE_NAMES } from '../game/signatureDances';
 import { drawEnemyArt } from './enemyArt';
 import { studioView } from './studioView';
-import { drawBackdrop, drawHandles, HANDLE_HINTS, SmallButton } from './studioShared';
+import { drawBackdrop, drawHandles, Guard, HANDLE_HINTS, SmallButton, useAskFirst } from './studioShared';
 import { HeroPoseEditor } from './HeroPoseEditor';
 
 /**
@@ -153,14 +153,14 @@ type StudioMode = 'enemies' | 'heroes';
  */
 export function AnimationStudio({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<StudioMode>('heroes');
-  const modeSwitch = (confirmDiscard: () => boolean) => (
+  const modeSwitch = (guard: Guard) => (
     <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800 text-xs" role="tablist" aria-label="What to edit">
       {(['heroes', 'enemies'] as const).map((m) => (
         <button
           key={m}
           role="tab"
           aria-selected={mode === m}
-          onClick={() => m !== mode && confirmDiscard() && setMode(m)}
+          onClick={() => m !== mode && guard(() => setMode(m))}
           className={`px-3 py-1.5 rounded font-bold capitalize cursor-pointer ${mode === m ? 'bg-cyan-400 text-black' : 'text-slate-400 hover:text-slate-200'}`}
         >
           {m === 'heroes' ? 'Fighters' : 'Enemies'}
@@ -175,7 +175,7 @@ export function AnimationStudio({ onClose }: { onClose: () => void }) {
   );
 }
 
-function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch: (confirm: () => boolean) => React.ReactNode }) {
+function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch: (guard: Guard) => React.ReactNode }) {
   const [saved, setSaved] = useState<AnimationLibrary>(() => getSavedAnimations());
   const [enemy, setEnemy] = useState<EnemyKey>('bass-3');
   const [stance, setStance] = useState<EnemyMotionStyle>('dance');
@@ -231,7 +231,9 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
     setDirty(true);
   }, []);
 
-  const confirmDiscard = () => !dirty || window.confirm('You have unsaved changes. Discard them?');
+  const { askFirst, askBar } = useAskFirst();
+  // Switching away just drops unsaved changes: only Save keeps them
+  const unsaved: Guard = (go) => go();
 
   const openSlot = (key: EnemyKey, style: EnemyMotionStyle, lib = saved) => {
     const anim = startingAnimation(lib, key, style);
@@ -246,9 +248,11 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
   };
 
   const pickSlot = (key: EnemyKey, style: EnemyMotionStyle) => {
-    if ((key === enemy && style === stance) || !confirmDiscard()) return;
-    openSlot(key, style);
-    setMessage('');
+    if (key === enemy && style === stance) return;
+    unsaved(() => {
+      openSlot(key, style);
+      setMessage('');
+    });
   };
 
   const persist = (lib: AnimationLibrary, okMessage: string) => {
@@ -264,10 +268,11 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
   };
 
   const removeMine = () => {
-    if (!window.confirm(`Remove your "${stanceLabel}" moves for ${enemyName} and go back to the original?`)) return;
-    const lib = withAnimation(saved, enemy, stance, null);
-    persist(lib, `${enemyName} is back to the original "${stanceLabel}".`);
-    openSlot(enemy, stance, lib);
+    askFirst(`Remove your "${stanceLabel}" moves for ${enemyName} and go back to the original?`, 'Remove mine', () => {
+      const lib = withAnimation(saved, enemy, stance, null);
+      persist(lib, `${enemyName} is back to the original "${stanceLabel}".`);
+      openSlot(enemy, stance, lib);
+    });
   };
 
   const exportFile = () => {
@@ -296,17 +301,18 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
         setMessage('No animations found in that file.');
         return;
       }
-      if (!confirmDiscard()) return;
-      const lib = mergeLibraries(saved, imported);
-      persist(lib, `Imported ${slots} animation${slots === 1 ? '' : 's'}.`);
-      openSlot(enemy, stance, lib);
+      unsaved(() => {
+        const lib = mergeLibraries(saved, imported);
+        persist(lib, `Imported ${slots} animation${slots === 1 ? '' : 's'}.`);
+        openSlot(enemy, stance, lib);
+      });
     } catch {
       setMessage('That file could not be read. Is it an exported animation file?');
     }
   };
 
   const close = () => {
-    if (confirmDiscard()) onClose();
+    unsaved(onClose);
   };
 
   // Pose strip actions
@@ -460,6 +466,7 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
 
   return (
     <div className="fixed inset-0 z-50 bg-[#05060f] text-slate-200 flex flex-col overflow-y-auto font-mono">
+      {askBar}
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800">
         <div className="flex items-center gap-4">
@@ -467,7 +474,7 @@ function EnemyStudio({ onClose, modeSwitch }: { onClose: () => void; modeSwitch:
             <div className="text-lg font-black tracking-widest text-cyan-400">POSE STUDIO</div>
             <div className="text-[11px] text-slate-500">Make your own moves for each enemy</div>
           </div>
-          {modeSwitch(confirmDiscard)}
+          {modeSwitch(unsaved)}
         </div>
         <button
           onClick={close}

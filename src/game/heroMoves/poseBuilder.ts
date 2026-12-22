@@ -25,6 +25,10 @@ export interface TrailSpec {
   reach?: number;
   /** Bend of the crescent (+ curves one way, - the other) */
   curve?: number;
+  /** Radians the reach is turned up from the limb's own line (the Bride's katana is tipped up out of her fist) */
+  turn?: number;
+  /** How far below that the trail ends (Saw Face is drawn lower than his pose: his drawn legs are shorter) */
+  down?: number;
 }
 
 export interface FighterSpec {
@@ -203,11 +207,15 @@ export function trailFor(p: EnemyPose, trail: TrailSpec, color: string): NonNull
   const dy = end.y - joint.y;
   const len = Math.hypot(dx, dy) || 1;
   const reach = trail.reach ?? 14;
+  const a = -(trail.turn ?? 0);
+  const ux = ((dx / len) * Math.cos(a)) - ((dy / len) * Math.sin(a));
+  const uy = ((dx / len) * Math.sin(a)) + ((dy / len) * Math.cos(a));
   return {
     start: { x: joint.x + dx * 0.3, y: joint.y + dy * 0.3 },
-    end: { x: end.x + (dx / len) * reach, y: end.y + (dy / len) * reach },
+    end: { x: end.x + ux * reach, y: end.y + uy * reach + (trail.down ?? 0) },
     curveOffset: trail.curve ?? 0,
     color,
+    ...(trail.down ? { down: trail.down } : {}),
   };
 }
 

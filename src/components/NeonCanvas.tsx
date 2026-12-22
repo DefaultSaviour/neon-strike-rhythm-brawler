@@ -1263,7 +1263,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, engine: GameEngine) {
     ctx.save();
     applyHeroBuild(ctx, engine.hero.id, facing, true, tier.ascended);
     drawSlashCrescent(ctx, pose.bladeSlash);
-    drawShotFlash(ctx, pose, facing);
+    drawShotFlash(ctx, pose, facing, engine.hero.id);
     if (engine.hero.id === 'theOne') drawImpactRipple(ctx, pose);
     if (engine.hero.id === 'scarecrow') {
       drawFlyingArmOverHit(ctx, pose, tier, facing);

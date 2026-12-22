@@ -5,6 +5,37 @@ import { studioView } from './studioView';
 
 /** Pieces shared by the Pose Studio's enemy and hero editors. */
 
+/** Runs `go`, first asking about unsaved changes when there are some (see useAskFirst) */
+export type Guard = (go: () => void) => void;
+
+/**
+ * Asking before throwing work away, on the page itself: a bar across the top with a button to go ahead and one to
+ * stay. (Not window.confirm: the desktop app's browser never shows those, it just answers no, so every button that
+ * asked first did nothing once a pose had been moved.)
+ */
+export function useAskFirst() {
+  const [ask, setAsk] = React.useState<{ text: string; yes: string; go: () => void } | null>(null);
+  const askFirst = (text: string, yes: string, go: () => void) => setAsk({ text, yes, go });
+  const askBar = ask ? (
+    <div role="alertdialog" aria-label={ask.text} className="fixed inset-x-0 top-0 z-[60] flex flex-wrap items-center justify-center gap-3 px-4 py-3 bg-slate-900 border-b border-amber-400/60 text-xs text-amber-100 shadow-lg">
+      <span>{ask.text}</span>
+      <button
+        onClick={() => {
+          setAsk(null);
+          ask.go();
+        }}
+        className="px-3 py-1.5 rounded-lg bg-amber-300 text-black font-bold cursor-pointer"
+      >
+        {ask.yes}
+      </button>
+      <button onClick={() => setAsk(null)} className="px-3 py-1.5 rounded-lg border border-slate-600 text-slate-200 cursor-pointer hover:border-slate-400">
+        Keep editing
+      </button>
+    </div>
+  ) : null;
+  return { askFirst, askBar };
+}
+
 export const HANDLE_HINTS: Record<DragHandle, string> = {
   head: 'Head: drag to tilt',
   chest: 'Chest: drag to lean the body',

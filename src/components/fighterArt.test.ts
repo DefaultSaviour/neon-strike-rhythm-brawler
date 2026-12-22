@@ -1,4 +1,5 @@
-import { headbandPath, helmetCentre, HELMET_SIZE } from './strikerSprites';
+import { headbandPath, helmetCentre } from './strikerSprites';
+import { dragonCoil } from './dragonSpirit';
 import { describe, expect, it } from 'vitest';
 import { getHero } from '../game/heroes';
 import { keyToPlayerPose } from '../game/heroMoves/poseBuilder';
@@ -25,6 +26,37 @@ describe("the Little Dragon's dragon spirit (top-level form)", () => {
     const a = dragonSpiritPath(pose, 0);
     const b = dragonSpiritPath(pose, 0.5);
     expect(Math.abs(a[10].x - b[10].x)).toBeGreaterThan(3);
+  });
+});
+
+describe("the Little Dragon's dragon from Gemini's art (top-level form)", () => {
+  const pose = getHero('dragon').idlePose;
+  const pts = dragonCoil(pose, 0);
+
+  it('coils round him from behind his hips, down past his knees, up to his back at chest height, behind and in front', () => {
+    expect(pts[0].y).toBeGreaterThan(pose.pelvis.y);
+    expect(Math.max(...pts.map((p) => p.y))).toBeGreaterThan(pose.pelvis.y + 30);
+    expect(pts.at(-1)!.y).toBeLessThan(pose.chest.y + 2);
+    // ...ending at his back, going up, so the neck rises behind his head
+    expect(pts.at(-1)!.x).toBeLessThan(pose.chest.x - 15);
+    expect(pts.at(-1)!.y).toBeLessThan(pts.at(-3)!.y);
+    expect(pts.some((p) => p.front)).toBe(true);
+    expect(pts.some((p) => !p.front)).toBe(true);
+  });
+
+  it('turns no tighter at his sides than half its body is wide, so the bent body never folds over itself', () => {
+    // The body is about 93 * 0.13 = 12 across: its inside edge is about 6 from the middle line
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+      const turn = Math.abs(Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x));
+      const step = Math.hypot(c.x - b.x, c.y - b.y);
+      const radius = step / Math.min(turn, 2 * Math.PI - turn);
+      expect(radius).toBeGreaterThan(8);
+    }
+  });
+
+  it('stays well clear of the timing circles', () => {
+    for (const p of pts) expect(Math.abs(p.x - pose.chest.x)).toBeLessThan(30);
   });
 });
 
@@ -288,11 +320,14 @@ describe("Saw Face's chainsaw and meat hooks", () => {
 });
 
 describe('hero builds', () => {
-  it('Saw Face is a big man: drawn about 15-20% bigger than the skeleton, and stood back in a song', () => {
+  it('Saw Face is a big man: drawn about 15-20% bigger than the skeleton, and his saw reaches the timing circle', () => {
     const build = HERO_BUILDS.sawFace!;
     expect(build.scale).toBeGreaterThanOrEqual(1.15);
     expect(build.scale).toBeLessThanOrEqual(1.2);
-    expect(build.standBack).toBeGreaterThan(0);
+    // The timing circle is 78 out and 22 across: the straight thrust's tip lands inside it
+    const tip = getHero('sawFace').moves[0].pose.bladeSlash!.end.x * build.scale - build.standBack;
+    expect(tip).toBeGreaterThan(56);
+    expect(tip).toBeLessThan(100);
   });
 
   it('the build scales from the feet and moves him back away from the enemy he faces', () => {
@@ -377,7 +412,6 @@ describe("The Tin Man's axe and heart, and The Lion's mane", () => {
       for (const k of m.sequence!) {
         if (!k.trail) continue;
         const p = keyToPlayerPose(k);
-        if (Math.abs(dist(k.trail.end, p.leftHand) - 30) > 3) continue; // a punch, kick or headbutt
         axeHits++;
         expect(dist(axeHead(p, 1), k.trail.end), m.name).toBeLessThan(6);
       }
@@ -448,10 +482,9 @@ describe('the Neon Striker in his armour', () => {
     expect(WING_REACH + 16).toBeLessThan(78 - 22);
   });
 
-  it('the helmet is drawn smaller than the art, and sits on the neck below the head joint', () => {
-    expect(HELMET_SIZE).toBeLessThan(1);
-    const c = helmetCentre({ chest: { x: 0, y: -22 }, head: { x: 0, y: -50 } });
-    expect(c.x).toBeCloseTo(0, 5);
+  it('the helmet sits on the neck, below the head joint', () => {
+    const c = helmetCentre({ pelvis: { x: 0, y: 9 }, chest: { x: 0, y: -22 }, head: { x: 0, y: -50 } });
+    expect(Math.abs(c.x)).toBeLessThan(3);
     expect(c.y).toBeGreaterThan(-50);
     expect(c.y).toBeLessThan(-36);
   });

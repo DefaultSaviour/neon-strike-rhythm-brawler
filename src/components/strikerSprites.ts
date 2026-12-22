@@ -1,120 +1,42 @@
 import { SkeletonPose } from '../types/game';
-import { STRIKER_PARTS } from '../game/strikerParts';
+import { HERO_PARTS } from '../game/heroParts';
+import { STRIKER_SCARF } from '../game/strikerParts';
+import { heroHeadMiddle, heroSpritesReady, heroTorsoPoint } from './heroSprites';
 import { Pt } from './neonBody';
 
 /**
- * The Neon Striker as Gemini drew him: his parts are cut from that drawing
- * (public/fighters/striker/, see strikerParts.ts) and each is hung between the
- * two joints of its bone, so every move still works. A part is stretched along
- * its bone to the bone's length and kept the same thickness across it.
- *
- * His outline colour changes with the combo tier, so each part is recoloured
- * from Gemini's cyan into the tier's colour (the yellow visor and gem, and the
- * pink scarf, stay as drawn). Until the pictures have loaded (and in tests,
- * where there are none) fighterArt draws him the old way.
+ * What only the Neon Striker has: his flowing headband and the gem in his chest plate that glows with the music. His
+ * body is drawn from Gemini's art like every other fighter's (heroSprites.ts).
  */
 
 type Ctx = CanvasRenderingContext2D;
-type PartName = keyof typeof STRIKER_PARTS;
 
-const NAMES = Object.keys(STRIKER_PARTS) as PartName[];
-/** The colour Gemini drew him in (the first combo tier's), which needs no recolouring */
-const DRAWN_COLOR = '#00f3ff';
-/** World units per picture pixel across a part: his spine (about 31 units) over its length in the picture */
-const ACROSS = 31 / Math.hypot(STRIKER_PARTS.torso.b[0] - STRIKER_PARTS.torso.a[0], STRIKER_PARTS.torso.b[1] - STRIKER_PARTS.torso.a[1]);
+/** World units per pixel of the headband picture */
+const ACROSS = 0.173;
+/** The middle of his gem on the torso picture, from its chest joint (pixels) */
+const GEM = { x: 7, y: 49 };
 
-/**
- * The helmet is drawn smaller than Gemini drew it. The game's skeleton has shorter arms and legs
- * than the drawing, so at its drawn size the helmet looked too big for the body.
- */
-export const HELMET_SIZE = 0.8;
-
-/** Where the middle of the helmet is drawn: up the neck from the chest, toward the head joint. */
-export function helmetCentre(pose: Pick<SkeletonPose, 'chest' | 'head'>): Pt {
-  const p = STRIKER_PARTS.head;
-  const up = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) * ACROSS * HELMET_SIZE;
-  const dx = pose.head.x - pose.chest.x;
-  const dy = pose.head.y - pose.chest.y;
-  const len = Math.hypot(dx, dy) || 1;
-  return { x: pose.chest.x + (dx / len) * up, y: pose.chest.y + (dy / len) * up };
+/** Where the middle of the helmet is drawn: up the neck from his collar, toward the head joint. */
+export function helmetCentre(pose: Pick<SkeletonPose, 'chest' | 'head' | 'pelvis'>, facing: 1 | -1 = 1): Pt {
+  return heroHeadMiddle('striker', pose, facing);
 }
 
-const images = new Map<PartName, HTMLImageElement>();
-let loadedCount = 0;
-
-function load() {
-  if (typeof Image === 'undefined' || images.size > 0) return;
-  for (const name of NAMES) {
-    const img = new Image();
-    img.onload = () => loadedCount++;
-    img.src = `fighters/striker/${name}.png`;
-    images.set(name, img);
-  }
+let image: HTMLImageElement | null = null;
+let loaded = false;
+if (typeof Image !== 'undefined') {
+  image = new Image();
+  image.onload = () => (loaded = true);
+  image.src = 'fighters/striker/scarf.png';
 }
-load();
 
-/** True once every part has loaded. */
+/** True once he and his headband have loaded. */
 export function strikerSpritesReady(): boolean {
-  return loadedCount === NAMES.length;
+  return loaded && heroSpritesReady('striker');
 }
-
-const tinted = new Map<string, HTMLCanvasElement>();
 
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** The part in this outline colour: Gemini's cyan becomes `color`, at the same brightness. */
-function partIn(name: PartName, color: string): CanvasImageSource {
-  const img = images.get(name)!;
-  if (color.toLowerCase() === DRAWN_COLOR) return img;
-  const key = `${name}:${color}`;
-  const cached = tinted.get(key);
-  if (cached) return cached;
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  const cx = c.getContext('2d', { willReadFrequently: true });
-  if (!cx) return img;
-  cx.drawImage(img, 0, 0);
-  const data = cx.getImageData(0, 0, c.width, c.height);
-  const px = data.data;
-  const [tr, tg, tb] = hexRgb(color);
-  for (let i = 0; i < px.length; i += 4) {
-    const r = px[i];
-    const g = px[i + 1];
-    const b = px[i + 2];
-    // Only the cyan: leave the yellow visor and gem, and the pink scarf
-    if (!(g > r + 12 && b > r + 12)) continue;
-    const bright = Math.max(g, b) / 255;
-    const white = r / 255; // the hot white core of a neon line
-    px[i] = (tr * (1 - white) + 255 * white) * bright;
-    px[i + 1] = (tg * (1 - white) + 255 * white) * bright;
-    px[i + 2] = (tb * (1 - white) + 255 * white) * bright;
-  }
-  cx.putImageData(data, 0, 0);
-  tinted.set(key, c);
-  return c;
-}
-
-/**
- * Draw a part between world points A and B (its joints `a` and `b` in the picture land on them).
- * `flip` mirrors it across the bone; `uniform` keeps its proportions instead of stretching it.
- */
-function drawPart(ctx: Ctx, name: PartName, A: Pt, B: Pt, color: string, flip: number, uniform = false, size = 1) {
-  const p = STRIKER_PARTS[name];
-  const [ax, ay] = p.a;
-  const [bx, by] = p.b;
-  const along = uniform ? ACROSS * size : Math.hypot(B.x - A.x, B.y - A.y) / (Math.hypot(bx - ax, by - ay) || 1);
-  ctx.save();
-  ctx.translate(A.x, A.y);
-  ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x));
-  ctx.scale(along, ACROSS * size * flip);
-  ctx.rotate(-Math.atan2(by - ay, bx - ax));
-  ctx.translate(-ax, -ay);
-  ctx.drawImage(partIn(name, color), 0, 0);
-  ctx.restore();
 }
 
 /** How many strips the headband is cut into along its length, so it can bend */
@@ -129,7 +51,7 @@ let bandCanvas: HTMLCanvasElement | null = null;
 function straightBand(): HTMLCanvasElement | null {
   if (bandCanvas) return bandCanvas;
   if (typeof document === 'undefined') return null;
-  const p = STRIKER_PARTS.scarf;
+  const p = STRIKER_SCARF;
   const len = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
   const c = document.createElement('canvas');
   c.width = Math.ceil(len + BAND_MARGIN * 2);
@@ -139,7 +61,7 @@ function straightBand(): HTMLCanvasElement | null {
   cx.translate(BAND_MARGIN, BAND_HEIGHT / 2);
   cx.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
   cx.translate(-p.a[0], -p.a[1]);
-  cx.drawImage(images.get('scarf')!, 0, 0);
+  cx.drawImage(image!, 0, 0);
   bandCanvas = c;
   return c;
 }
@@ -201,45 +123,15 @@ export function drawStrikerSpriteScarf(ctx: Ctx, pose: SkeletonPose, facing: 1 |
   ctx.restore();
 }
 
-/** The Neon Striker's body and head, in the combo tier's colour. The core gem glows with `pulse` (0..1). */
-export function drawStrikerSpriteBody(ctx: Ctx, pose: SkeletonPose, color: string, gemColor: string, facing: 1 | -1, pulse: number) {
-  const flip = facing > 0 ? 1 : -1;
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  // Far side first, then the torso, then the near side over it, then the head
-  drawPart(ctx, 'farThigh', pose.rightHip, pose.rightKnee, color, flip);
-  drawPart(ctx, 'farShin', pose.rightKnee, pose.rightFoot, color, flip);
-  drawPart(ctx, 'farUpperArm', pose.rightShoulder, pose.rightElbow, color, flip);
-  drawPart(ctx, 'farForearm', pose.rightElbow, pose.rightHand, color, flip);
-  drawPart(ctx, 'torso', pose.pelvis, pose.chest, color, flip);
-  drawGemGlow(ctx, pose, gemColor, flip, pulse);
-  drawPart(ctx, 'nearThigh', pose.leftHip, pose.leftKnee, color, flip);
-  // Gemini drew the near boot's toes pointing out: turn them to the front
-  drawPart(ctx, 'nearShin', pose.leftKnee, pose.leftFoot, color, -flip);
-  drawPart(ctx, 'nearUpperArm', pose.leftShoulder, pose.leftElbow, color, flip);
-  drawPart(ctx, 'nearForearm', pose.leftElbow, pose.leftHand, color, flip);
-  // The helmet rides on the neck (so it meets the collar), leaning toward the head joint
-  drawPart(ctx, 'head', pose.chest, pose.head, color, flip, true, HELMET_SIZE);
-  ctx.restore();
-}
-
 /** A soft glow over the core gem, pulsing with the bass and growing with the combo. */
-function drawGemGlow(ctx: Ctx, pose: SkeletonPose, gemColor: string, flip: number, pulse: number) {
+export function drawGemGlow(ctx: Ctx, pose: SkeletonPose, gemColor: string, facing: 1 | -1, pulse: number) {
   if (pulse <= 0.02) return;
-  const p = STRIKER_PARTS.torso;
-  const [ax, ay] = p.a;
-  const [bx, by] = p.b;
-  const [gx, gy] = p.gem;
-  const along = Math.hypot(pose.chest.x - pose.pelvis.x, pose.chest.y - pose.pelvis.y) / (Math.hypot(bx - ax, by - ay) || 1);
+  const torso = HERO_PARTS.striker.torso;
+  const at = heroTorsoPoint('striker', pose, [torso.b[0] + GEM.x, torso.b[1] + GEM.y], facing);
   ctx.save();
-  ctx.translate(pose.pelvis.x, pose.pelvis.y);
-  ctx.rotate(Math.atan2(pose.chest.y - pose.pelvis.y, pose.chest.x - pose.pelvis.x));
-  ctx.scale(along, ACROSS * flip);
-  ctx.rotate(-Math.atan2(by - ay, bx - ax));
-  ctx.translate(gx - ax, gy - ay);
+  ctx.translate(at.x, at.y);
   ctx.globalCompositeOperation = 'lighter';
-  const r = 18 + 22 * pulse;
+  const r = 3 + 3.8 * pulse;
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
   const [cr, cg, cb] = hexRgb(gemColor);
   g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.55 * pulse})`);
