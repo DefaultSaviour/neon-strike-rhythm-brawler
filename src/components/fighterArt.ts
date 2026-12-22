@@ -1,3 +1,4 @@
+import { armsFor } from '../game/openArms';
 import { Point2D, SkeletonPose } from '../types/game';
 import { FighterTier } from '../game/fighterTier';
 import type { HeroId } from '../game/heroes';
@@ -87,16 +88,10 @@ export function drawFighter(ctx: Ctx, skeleton: SkeletonPose, opts: FighterDrawO
   ctx.restore();
 }
 
-/** The pose a hero is drawn in: his own way of holding his arms, then his joints where his drawn limbs put them. */
-/**
- * The White Swan with both arms up over her head, facing left: her arms swap shapes, so the near one curves up behind
- * her head as it does facing right, instead of across her face.
- */
-function swanArmsOver(pose: SkeletonPose, facing: 1 | -1): SkeletonPose {
-  if (facing > 0 || pose.leftHand.y > pose.leftShoulder.y || pose.rightHand.y > pose.rightShoulder.y) return pose;
-  const shift = (p: Point2D, from: Point2D, to: Point2D) => ({ x: p.x + to.x - from.x, y: p.y + to.y - from.y });
-  const { leftShoulder: l, rightShoulder: r } = pose;
-  return { ...pose, leftElbow: shift(pose.rightElbow, r, l), leftHand: shift(pose.rightHand, r, l), rightElbow: shift(pose.leftElbow, l, r), rightHand: shift(pose.leftHand, l, r) };
+/** 0 below `lo`, 1 above `hi`, and a soft step in between: so a way of holding an arm comes in over a few frames, not in one */
+function smooth(lo: number, hi: number, v: number): number {
+  const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+  return t * t * (3 - 2 * t);
 }
 
 /** Where the Stallion's gloves guard, from the middle of his drawn head: both up in front of his chin, like Gemini's stance */
@@ -112,21 +107,25 @@ function stallionGuard(pose: SkeletonPose, skeleton: SkeletonPose, facing: 1 | -
   const face = heroHeadCentre('stallion', pose);
   const guard = (side: 'near' | 'far', hand: Point2D) => {
     const arm = heroDrawnArm('stallion', pose, facing, side, top);
-    if (!arm || Math.abs(hand.x - skeleton.chest.x) > 22 || hand.y > skeleton.pelvis.y) return undefined;
+    if (!arm) return undefined;
+    const tucked = (1 - smooth(22, 30, Math.abs(hand.x - skeleton.chest.x))) * (1 - smooth(0, 8, hand.y - skeleton.pelvis.y));
+    if (tucked <= 0) return undefined;
     const at = (top ? STALLION_TOP_GUARD : STALLION_GUARD)[side];
-    return reachTwoBones(arm.shoulder, { x: face.x + facing * at.x, y: face.y + at.y }, arm.upper, arm.fore);
+    const own = side === 'near' ? { elbow: pose.leftElbow, hand: pose.leftHand } : { elbow: pose.rightElbow, hand: pose.rightHand };
+    return turnArm(arm.shoulder, arm.upper, arm.fore, own, reachTwoBones(arm.shoulder, { x: face.x + facing * at.x, y: face.y + at.y }, arm.upper, arm.fore, facing), tucked, facing);
   };
   const near = guard('near', skeleton.leftHand);
   const far = guard('far', skeleton.rightHand);
   return { ...pose, ...(near && { leftElbow: near.elbow, leftHand: near.hand }), ...(far && { rightElbow: far.elbow, rightHand: far.hand }) };
 }
 
-export function posedFor(skeleton: SkeletonPose, hero: HeroId | undefined, facing: 1 | -1, top = false): SkeletonPose {
+/** The pose a hero is drawn in: his own way of holding his arms, then his joints where his drawn limbs put them. */
+export function posedFor(given: SkeletonPose, hero: HeroId | undefined, facing: 1 | -1, top = false): SkeletonPose {
+  const skeleton = armsFor(given, facing > 0 ? 'right' : 'left');
   if (hero === 'sawFace' && heroSwordHandsReady('sawFace')) return twinArmsOnHandle('sawFace', heroStanding('sawFace', skeleton), facing, { up: -Math.PI, down: Math.PI }, 0, true);
   const drawn = (p: SkeletonPose) => (hero && heroSpritesReady(hero) ? heroDrawnPose(hero, p, facing, top) : p);
-  if (hero === 'ballerina') return drawn(ballerinaArms(swanArmsOver(skeleton, facing)));
+  if (hero === 'ballerina') return drawn(ballerinaArms(skeleton));
   if (hero === 'stallion') return stallionGuard(drawn(skeleton), skeleton, facing, top);
-  if (hero === 'proWrestler') return drawn(wrestlerFlex(skeleton, facing));
   if (hero === 'bride') return drawn(brideTwoHanded(skeleton, facing));
   if (hero === 'lion' && heroSpritesReady('lion')) {
     // (a paw over his face goes right over his eyes)
@@ -136,15 +135,21 @@ export function posedFor(skeleton: SkeletonPose, hero: HeroId | undefined, facin
     const posed = drawn(skeleton);
     const paw = (side: 'near' | 'far') => {
       const a = heroDrawnArm('lion', stood, facing, side)!;
-      return reachTwoBones(a.shoulder, eyes, a.upper, a.fore);
+      const own = side === 'near' ? { elbow: posed.leftElbow, hand: posed.leftHand } : { elbow: posed.rightElbow, hand: posed.rightHand };
+      const hides = lionHides(skeleton, side === 'near' ? skeleton.leftHand : skeleton.rightHand);
+      return hides > 0 ? turnArm(a.shoulder, a.upper, a.fore, own, reachTwoBones(a.shoulder, eyes, a.upper, a.fore), hides) : undefined;
     };
-    const near = lionHides(skeleton, skeleton.leftHand) ? paw('near') : undefined;
-    const far = lionHides(skeleton, skeleton.rightHand) ? paw('far') : undefined;
+    const near = paw('near');
+    const far = paw('far');
     return { ...posed, ...(near && { leftElbow: near.elbow, leftHand: near.hand }), ...(far && { rightElbow: far.elbow, rightHand: far.hand }) };
   }
   if (hero === 'scarecrow' && skeleton.prop === 'pole') {
     const stood = heroStanding('scarecrow', skeleton);
     return bothHandsOn('scarecrow', stood, facing, (fist, elbow) => weaponAt(fist, elbow, 1).dir, POLE_REAR_FIST) ?? skeleton;
+  }
+  if (hero === 'scarecrow' && skeleton.changing?.prop === 'pole' && heroSpritesReady('scarecrow')) {
+    const old = posedFor({ ...skeleton, prop: 'pole', changing: undefined }, hero, facing, top);
+    return armsBetween('scarecrow', old, drawn(skeleton), heroStanding('scarecrow', skeleton), facing, skeleton.changing.t, top);
   }
   if (hero === 'tinMan') return tinAxeHeld(skeleton, facing, top)?.pose ?? drawn(skeleton);
   if (hero === 'babaYaga' && skeleton.prop === 'shotgun') return shotgunHeld(skeleton, facing, top) ?? skeleton;
@@ -152,10 +157,25 @@ export function posedFor(skeleton: SkeletonPose, hero: HeroId | undefined, facin
   return drawn(skeleton);
 }
 
+/** `to`, with its arms still `t` of the way there from how they were in `from` (`stood`: the pose they hang from) */
+function armsBetween(hero: HeroId, from: SkeletonPose, to: SkeletonPose, stood: SkeletonPose, facing: 1 | -1, t: number, top: boolean): SkeletonPose {
+  const near = heroDrawnArm(hero, stood, facing, 'near', top);
+  const far = heroDrawnArm(hero, stood, facing, 'far', top);
+  if (!near || !far) return to;
+  const n = turnArm(near.shoulder, near.upper, near.fore, { elbow: from.leftElbow, hand: from.leftHand }, { elbow: to.leftElbow, hand: to.leftHand }, t, facing);
+  const r = turnArm(far.shoulder, far.upper, far.fore, { elbow: from.rightElbow, hand: from.rightHand }, { elbow: to.rightElbow, hand: to.rightHand }, t, facing);
+  return { ...to, leftElbow: n.elbow, leftHand: n.hand, rightElbow: r.elbow, rightHand: r.hand };
+}
+
 /** A drawn arm `t` of the way from one way of holding it to another: each bone turns, so its elbow never snaps across */
-function turnArm(shoulder: Point2D, upper: number, fore: number, from: { elbow: Point2D; hand: Point2D }, to: { elbow: Point2D; hand: Point2D }, t: number) {
+function turnArm(shoulder: Point2D, upper: number, fore: number, from: { elbow: Point2D; hand: Point2D }, to: { elbow: Point2D; hand: Point2D }, t: number, front?: 1 | -1) {
   const angle = (a: Point2D, b: Point2D) => Math.atan2(b.y - a.y, b.x - a.x);
-  const mix = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+  const mix = (a: number, b: number) => {
+    const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    // (nearly right round either way, it always goes the same way: in front of him, for a glove coming up on guard)
+    const other = front && Math.abs(d) > 1.9 && Math.cos(a + d / 2) * front < 0;
+    return a + (other ? d - Math.sign(d) * 2 * Math.PI : d) * t;
+  };
   const u = mix(angle(shoulder, from.elbow), angle(shoulder, to.elbow));
   const f = mix(angle(from.elbow, from.hand), angle(to.elbow, to.hand));
   const elbow = { x: shoulder.x + Math.cos(u) * upper, y: shoulder.y + Math.sin(u) * upper };
@@ -197,7 +217,10 @@ function pistolHeld(skeleton: SkeletonPose, facing: 1 | -1, top = false) {
   const apart = Math.hypot(lead.hand.x - rear.hand.x, lead.hand.y - rear.hand.y);
   const t = Math.max(0, Math.min(1, (20 - apart) / 14));
   const both = t * t * (3 - 2 * t) * (skeleton.twoHands ?? 0);
-  if (!near || !far || both <= 0) return { pose, near: facing > 0 };
+  // (the shotgun has just gone: his arms come over from the way they held it)
+  const old = skeleton.changing?.prop === 'shotgun' ? shotgunHeld({ ...skeleton, prop: 'shotgun' }, facing, top) : undefined;
+  const settle = (p: SkeletonPose) => (old ? armsBetween('babaYaga', old, p, stood, facing, skeleton.changing!.t, top) : p);
+  if (!near || !far || both <= 0) return { pose: settle(pose), near: facing > 0 };
   // His near arm the way the move holds its gun arm
   const u = weaponAt(lead.elbow, facing > 0 ? skeleton.leftShoulder : skeleton.rightShoulder, 1).dir;
   const f = weaponAt(lead.hand, lead.elbow, 1).dir;
@@ -221,7 +244,7 @@ function pistolHeld(skeleton: SkeletonPose, facing: 1 | -1, top = false) {
   const cup = { hand: under.hand, elbow: { x: far.shoulder.x + to.x * along - to.y * side, y: far.shoulder.y + to.y * along + to.x * side } };
   const n = turnArm(near.shoulder, near.upper, near.fore, { elbow: pose.leftElbow, hand: pose.leftHand }, { elbow, hand }, both);
   const r = turnArm(far.shoulder, far.upper, far.fore, { elbow: pose.rightElbow, hand: pose.rightHand }, cup, both);
-  return { pose: { ...pose, leftElbow: n.elbow, leftHand: n.hand, rightElbow: r.elbow, rightHand: r.hand } as SkeletonPose, near: facing > 0 || both > 0.97 };
+  return { pose: settle({ ...pose, leftElbow: n.elbow, leftHand: n.hand, rightElbow: r.elbow, rightHand: r.hand }), near: facing > 0 || both > 0.97 };
 }
 /** A pose from pistolHeld with its lead arm the one that has the gun, for drawing the gun and its shot */
 function gunArmLeads(held: NonNullable<ReturnType<typeof pistolHeld>>, facing: 1 | -1): SkeletonPose {
@@ -411,7 +434,7 @@ function drawFighterBody(ctx: Ctx, skeleton: SkeletonPose, opts: FighterDrawOpti
       const held = tinAxeHeld(skeleton, opts.facing, tier.ascended);
       grip = { near: 'gun', farFistOver: held?.farHolds ? 4.8 : undefined, draw: () => drawTinAxe(ctx, pose, opts.facing, tier.color, held) };
     }
-    if (opts.hero === 'lion' && lionHides(skeleton, skeleton.rightHand)) grip = { draw: () => {}, farArmOver: true };
+    if (opts.hero === 'lion' && lionHides(skeleton, skeleton.rightHand) > 0.5) grip = { draw: () => {}, farArmOver: true };
     if (handWeapons) {
       const two = pose.prop === 'pistols';
       grip = {
@@ -1858,9 +1881,13 @@ const KATANA_TILT = BRIDE_BLADE_TILT;
  * blade tipped up and her rear fist moved onto it. In her tier 4 quick draw she holds it in one hand, the other at her hip.
  */
 function brideTwoHands(pose: SkeletonPose, facing: 1 | -1): boolean {
+  return brideRearFistOff(pose, facing) < 8;
+}
+/** How far her rear hand is from the hilt */
+function brideRearFistOff(pose: SkeletonPose, facing: 1 | -1): number {
   const { lead, rear } = arms(pose, facing);
   const f = weaponAt(lead.hand, lead.elbow, 1).dir;
-  return Math.hypot(rear.hand.x - (lead.hand.x - f.x * BRIDE_GRIP), rear.hand.y - (lead.hand.y - f.y * BRIDE_GRIP)) < 8;
+  return Math.hypot(rear.hand.x - (lead.hand.x - f.x * BRIDE_GRIP), rear.hand.y - (lead.hand.y - f.y * BRIDE_GRIP));
 }
 
 /** Her katana's direction (from the hilt toward the tip) for a fist at `hand` on a forearm from `elbow`: tipped up by `tilt`. */
@@ -2021,7 +2048,8 @@ function drawBrideHelmet(ctx: Ctx, pose: SkeletonPose, facing: 1 | -1) {
 }
 
 /** Two bones l1, l2 from `from` reaching toward `to` (as far as they can): the hand and the elbow, bent on the lower side. */
-function reachTwoBones(from: Point2D, to: Point2D, l1: number, l2: number) {
+/** `side`: which way he faces, for an elbow that always bends the same way (under a forward reach, in front of a raised one); without it, it is the lower of the two */
+function reachTwoBones(from: Point2D, to: Point2D, l1: number, l2: number, side?: 1 | -1) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const dist = Math.hypot(dx, dy) || 1;
@@ -2035,6 +2063,7 @@ function reachTwoBones(from: Point2D, to: Point2D, l1: number, l2: number) {
   const ey = from.y + uy * along;
   const e1 = { x: ex - uy * off, y: ey + ux * off };
   const e2 = { x: ex + uy * off, y: ey - ux * off };
+  if (side) return { hand, elbow: side > 0 ? e1 : e2 };
   return { hand, elbow: e1.y >= e2.y ? e1 : e2 };
 }
 
@@ -2230,8 +2259,8 @@ function bothHandsOn(hero: HeroId, skeleton: SkeletonPose, facing: 1 | -1, aim: 
   const l = Math.hypot(lead.hand.x - lead.elbow.x, lead.hand.y - lead.elbow.y) || 1;
   const fist = { x: lead.elbow.x + ((lead.hand.x - lead.elbow.x) / l) * lead.fore, y: lead.elbow.y + ((lead.hand.y - lead.elbow.y) / l) * lead.fore };
   const dir = aim(fist, lead.elbow);
-  const front = reachTwoBones(far.shoulder, { x: fist.x + facing * forward * Math.abs(dir.y), y: fist.y }, far.upper, far.fore);
-  const back = reachTwoBones(near.shoulder, { x: front.hand.x - dir.x * gap, y: front.hand.y - dir.y * gap }, near.upper, near.fore);
+  const front = reachTwoBones(far.shoulder, { x: fist.x + facing * forward * Math.abs(dir.y), y: fist.y }, far.upper, far.fore, facing);
+  const back = reachTwoBones(near.shoulder, { x: front.hand.x - dir.x * gap, y: front.hand.y - dir.y * gap }, near.upper, near.fore, facing);
   return { ...skeleton, leftElbow: back.elbow, leftHand: back.hand, rightElbow: front.elbow, rightHand: front.hand };
 }
 
@@ -2267,20 +2296,29 @@ function brideHeld(skeleton: SkeletonPose, facing: 1 | -1, tilt: number): Skelet
   const ahead = ease(-0.1, 0.35, dir.x * facing) * (1 - high * ease(0.5, 1, rise));
   const at = { x: lead.hand.x + (held.x - lead.hand.x) * ahead, y: lead.hand.y + (held.y - lead.hand.y) * ahead };
   // (each fist reaches as far as its own arm lets it: the far one leads if it is the shorter)
-  let front = reachTwoBones(near.shoulder, at, near.upper, near.fore);
+  let front = reachTwoBones(near.shoulder, at, near.upper, near.fore, facing);
   let back = front;
   for (let i = 0; i < 3; i++) {
-    back = reachTwoBones(far.shoulder, { x: front.hand.x - dir.x * BRIDE_REAR_FIST, y: front.hand.y - dir.y * BRIDE_REAR_FIST }, far.upper, far.fore);
-    front = reachTwoBones(near.shoulder, { x: back.hand.x + dir.x * BRIDE_REAR_FIST, y: back.hand.y + dir.y * BRIDE_REAR_FIST }, near.upper, near.fore);
+    back = reachTwoBones(far.shoulder, { x: front.hand.x - dir.x * BRIDE_REAR_FIST, y: front.hand.y - dir.y * BRIDE_REAR_FIST }, far.upper, far.fore, facing);
+    front = reachTwoBones(near.shoulder, { x: back.hand.x + dir.x * BRIDE_REAR_FIST, y: back.hand.y + dir.y * BRIDE_REAR_FIST }, near.upper, near.fore, facing);
   }
-  return { ...skeleton, leftElbow: front.elbow, leftHand: front.hand, rightElbow: back.elbow, rightHand: back.hand };
+  // (each elbow hangs under its arm; as a fist swings past below or above her shoulder it comes round over a few frames)
+  const hang = (arm: NonNullable<typeof near>, reach: { hand: Point2D; elbow: Point2D }) => {
+    const low = reachTwoBones(arm.shoulder, reach.hand, arm.upper, arm.fore, facing > 0 ? -1 : 1);
+    const ahead = (weaponAt(reach.hand, arm.shoulder, 1).dir.x * facing + 0.12) / 0.12;
+    const t = 1 - ease(0, 1, ahead);
+    return t <= 0 ? reach : turnArm(arm.shoulder, arm.upper, arm.fore, reach, low, t);
+  };
+  const n = hang(near, front);
+  const f = hang(far, back);
+  return { ...skeleton, leftElbow: n.elbow, leftHand: n.hand, rightElbow: f.elbow, rightHand: f.hand };
 }
 
 export function brideTwoHanded(skeleton: SkeletonPose, facing: 1 | -1): SkeletonPose {
   if (heroSwordHandsReady('bride')) return twinArmsOnHandle('bride', skeleton, facing, BRIDE_ARM_RANGE, BRIDE_FIST_WIDTH);
   // (drawn, both her hands are always on the sword; in her quick draw the blade runs on along her forearm)
   const two = brideTwoHands(skeleton, facing);
-  const held = brideHeld(skeleton, facing, two ? KATANA_TILT : 0);
+  const held = brideHeld(skeleton, facing, KATANA_TILT * (1 - smooth(8, 18, brideRearFistOff(skeleton, facing))));
   if (held) return held;
   if (!two) return skeleton;
   // (with her own drawn arms: her rear fist reaches the hilt just behind her front fist, both arms keeping their length)
@@ -3227,11 +3265,11 @@ function tinAxeHeld(skeleton: SkeletonPose, facing: 1 | -1, top = false) {
   const tilt = steep > 0.8 ? steep + (0.8 - steep) * (1 - out1) * (1 - ease(0.7, 1.2, up)) : steep;
   const aim = { x: facing * Math.cos(tilt), y: -Math.sin(tilt) };
   const grip = { x: target.x - dir.x * head, y: target.y - dir.y * head };
-  let end = reachTwoBones(near.shoulder, { x: fist.x + (grip.x - fist.x) * out1, y: fist.y + (grip.y - fist.y) * out1 }, near.upper, near.fore);
+  let end = reachTwoBones(near.shoulder, { x: fist.x + (grip.x - fist.x) * out1, y: fist.y + (grip.y - fist.y) * out1 }, near.upper, near.fore, facing);
   let upper = end;
   for (let i = 0; i < 3; i++) {
-    upper = reachTwoBones(far.shoulder, { x: end.hand.x + aim.x * TIN_AXE_GAP, y: end.hand.y + aim.y * TIN_AXE_GAP }, far.upper, far.fore);
-    end = reachTwoBones(near.shoulder, { x: upper.hand.x - aim.x * TIN_AXE_GAP, y: upper.hand.y - aim.y * TIN_AXE_GAP }, near.upper, near.fore);
+    upper = reachTwoBones(far.shoulder, { x: end.hand.x + aim.x * TIN_AXE_GAP, y: end.hand.y + aim.y * TIN_AXE_GAP }, far.upper, far.fore, facing);
+    end = reachTwoBones(near.shoulder, { x: upper.hand.x - aim.x * TIN_AXE_GAP, y: upper.hand.y - aim.y * TIN_AXE_GAP }, near.upper, near.fore, facing);
   }
   // His rear hand busy: out in front of him (a punch), at his heart, or at his jaw with the oil can
   const from = (p: Point2D) => Math.hypot(rear.hand.x - p.x, rear.hand.y - p.y);
@@ -3507,9 +3545,10 @@ function drawLionTail(ctx: Ctx, pose: SkeletonPose, facing: 1 | -1, time: number
 
 /** His eyes, from the middle of his drawn head */
 const LION_EYES = { x: 6, y: -2 };
-/** True if this hand of the Lion's is over his face: he can't look. */
-function lionHides(pose: SkeletonPose, hand: Point2D): boolean {
-  return Math.hypot(hand.x - pose.head.x, hand.y - pose.head.y) < 13;
+/** How far this hand of the Lion's is over his face: he can't look. */
+function lionHides(pose: SkeletonPose, hand: Point2D): number {
+  // (from tier 4 on he looks: a fist up by his head is a flex)
+  return (pose.hides ?? 0) * (1 - smooth(10, 20, Math.hypot(hand.x - pose.head.x, hand.y - pose.head.y)));
 }
 
 /**
@@ -3693,7 +3732,7 @@ function drawLionOutfit(ctx: Ctx, pose: SkeletonPose, facing: 1 | -1, time: numb
   ] as const) {
     const a = Math.atan2(hand.y - elbow.y, hand.x - elbow.x);
     // A paw held over his face: the forearm comes across in front of his mane, and the paw is big enough to hide his eyes
-    const hiding = lionHides(pose, hand);
+    const hiding = lionHides(pose, hand) > 0.5;
     const big = (blazing ? 1.4 : 1) * (hiding ? 1.45 : 1);
     // (Gemini's art has his paws, and draws one held over his face over his head)
     if (art) continue;
@@ -4630,17 +4669,6 @@ function arms(pose: SkeletonPose, facing: 1 | -1) {
   const left = { hand: pose.leftHand, elbow: pose.leftElbow };
   const right = { hand: pose.rightHand, elbow: pose.rightElbow };
   return facing > 0 ? { lead: left, rear: right } : { lead: right, rear: left };
-}
-
-/**
- * The Pro Wrestler flexing both arms up: his near arm goes behind him and his far one in front, as Gemini drew him,
- * so his fist isn't in front of his face.
- */
-function wrestlerFlex(pose: SkeletonPose, facing: 1 | -1): SkeletonPose {
-  const { leftHand: near, rightHand: far, chest } = pose;
-  const flexing = near.y < chest.y && far.y < chest.y && (near.x - chest.x) * facing > 4 && (far.x - chest.x) * facing < -4;
-  if (!flexing) return pose;
-  return { ...pose, leftHand: far, leftElbow: pose.rightElbow, rightHand: near, rightElbow: pose.leftElbow };
 }
 
 /** Which way a chair or plank held in both hands points: from the rear hand of the move's own pose to its lead one. */

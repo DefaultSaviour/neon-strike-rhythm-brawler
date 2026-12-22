@@ -29,7 +29,7 @@ const straight = (deg: number): LimbAngles => ({ upper: deg, lower: deg });
 const guardFront: LimbAngles = { upper: 45, lower: -120 };
 const guardBack: LimbAngles = { upper: 40, lower: -125 };
 /** A hook: elbow up level with the fist, the arm swinging round like a hinge. */
-const hook: LimbAngles = { upper: -8, lower: 60 };
+const hook: LimbAngles = { upper: 60, lower: -8 };
 /** An uppercut: fist driving straight up from the hip. */
 const uppercut: LimbAngles = { upper: 40, lower: -88 };
 /** Arms thrown wide in celebration. */
@@ -128,7 +128,7 @@ const BUILT_MOVES: AttackMove[] = [
     guardUp(170),
   ]),
   combo(2, 'Liver Shot', 'A lead hook ripped low into the ribs, then one to the head', [
-    { ...low, lean: 22, tilt: -8, frontArm: { upper: 30, lower: 80 }, backArm: guardBack, trail: { from: 'frontHand', reach: 18, curve: 18 } },
+    { ...low, lean: 22, tilt: -8, frontArm: { upper: 70, lower: 20 }, backArm: guardBack, trail: { from: 'frontHand', reach: 18, curve: 18 } },
     { ms: 100, pelvis: { x: 4, y: 14 }, lean: 10, tilt: -6, frontArm: hook, backArm: guardBack, ...stance, trail: { from: 'frontHand', reach: 18, curve: 20 } },
   ]),
   combo(2, 'Bob and Weave', 'Ducks under a punch and comes up firing a hook', [

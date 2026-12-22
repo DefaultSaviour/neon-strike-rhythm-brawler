@@ -164,6 +164,37 @@ function swing(pivot: Point, a: Polar, b: Polar, t: number): Point {
   return { x: pivot.x + Math.cos(angle) * length, y: pivot.y + Math.sin(angle) * length };
 }
 
+/** Which way a leg bends, or 0 when it is as good as straight (then either way is right). */
+function kneeSide(hip: Point, foot: Point, knee: Point): 1 | -1 | 0 {
+  const turn = Math.atan2(foot.y - knee.y, foot.x - knee.x) - Math.atan2(knee.y - hip.y, knee.x - hip.x);
+  return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.2 ? 0 : bendOf(hip, foot, knee);
+}
+
+/** How near the line from `a` to `b` passes to the origin */
+function nearestToOrigin(a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const s = Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a.x + dx * s, a.y + dy * s);
+}
+
+/**
+ * A leg between two poses. The foot slides in a straight line and the knee follows, bent the way it is bent in the
+ * poses. A straight leg (a kick) bends whichever way the other pose does; when the two really bend opposite ways,
+ * both bones turn instead, so the knee never snaps across.
+ */
+function blendLeg(pelvis: Point, a: { hip: Point; knee: Point; foot: Point }, b: { hip: Point; knee: Point; foot: Point }, t: number): { joint: Point; end: Point } {
+  const from = kneeSide(a.hip, a.foot, a.knee);
+  const to = kneeSide(b.hip, b.foot, b.knee);
+  // (a foot that would slide right past the hip would whip the whole leg round)
+  const past = nearestToOrigin({ x: a.foot.x - a.hip.x, y: a.foot.y - a.hip.y }, { x: b.foot.x - b.hip.x, y: b.foot.y - b.hip.y });
+  if (from * to >= 0 && past > 16) return solveTwoBone(pelvis, lerpPoint(a.foot, b.foot, t), LIMB.thigh, LIMB.shin, from || to || bendOf(a.hip, a.foot, a.knee));
+  const joint = swing(pelvis, polar(a.hip, a.knee), polar(b.hip, b.knee), t);
+  const end = swing(joint, polar(a.knee, a.foot), polar(b.knee, b.foot), t);
+  // (kept off the floor's far side)
+  return end.y <= FLOOR ? { joint, end } : solveTwoBone(pelvis, { x: end.x, y: FLOOR }, LIMB.thigh, LIMB.shin, bendOf(pelvis, end, joint));
+}
+
 /**
  * Blend between two poses the way a real body moves: every bone ROTATES
  * around its pivot instead of sliding in a straight line.
@@ -171,7 +202,7 @@ function swing(pivot: Point, a: Polar, b: Polar, t: number): Point {
  *  - Upper arms rotate around the shoulders and forearms around the elbows,
  *    so arms sweep in arcs and can spin all the way round (a lasso, a disco roll).
  *  - Feet slide in straight lines so planted feet stay on the floor; the
- *    knees follow by IK.
+ *    knees follow by IK (see blendLeg).
  */
 export function blendPoses(a: EnemyPose, b: EnemyPose, t: number, stomp: number, facingCamera: boolean): EnemyPose {
   const pelvis = lerpPoint(a.pelvis, b.pelvis, t);
@@ -186,9 +217,8 @@ export function blendPoses(a: EnemyPose, b: EnemyPose, t: number, stomp: number,
   const backElbow = swing(backShoulder, polar(a.backShoulder, a.backElbow), polar(b.backShoulder, b.backElbow), t);
   const backHand = swing(backElbow, polar(a.backElbow, a.backHand), polar(b.backElbow, b.backHand), t);
 
-  const knees = t < 0.5 ? a : b;
-  const frontLeg = solveTwoBone(pelvis, lerpPoint(a.frontFoot, b.frontFoot, t), LIMB.thigh, LIMB.shin, bendOf(knees.pelvis, knees.frontFoot, knees.frontKnee));
-  const backLeg = solveTwoBone(pelvis, lerpPoint(a.backFoot, b.backFoot, t), LIMB.thigh, LIMB.shin, bendOf(knees.pelvis, knees.backFoot, knees.backKnee));
+  const frontLeg = blendLeg(pelvis, { hip: a.pelvis, knee: a.frontKnee, foot: a.frontFoot }, { hip: b.pelvis, knee: b.frontKnee, foot: b.frontFoot }, t);
+  const backLeg = blendLeg(pelvis, { hip: a.pelvis, knee: a.backKnee, foot: a.backFoot }, { hip: b.pelvis, knee: b.backKnee, foot: b.backFoot }, t);
 
   return {
     head,
