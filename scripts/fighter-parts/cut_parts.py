@@ -7,6 +7,7 @@ Usage (from the project root):
   python scripts/fighter-parts/cut_parts.py babaYaga
 Writes public/fighters/<hero>/<part>.png, scripts/fighter-parts/<hero>/parts.json, and src/game/heroParts.ts
 (every fighter's parts.json gathered into one file).
+Then make the new pictures small: python scripts/fighter-parts/compress.py pieces <hero>
 """
 import glob
 import importlib.util
