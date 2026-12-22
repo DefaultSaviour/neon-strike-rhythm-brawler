@@ -122,6 +122,8 @@ export interface SkeletonPose {
     end: Point2D;
     curveOffset: number;
     color: string;
+    /** How far `end` was moved down off the limb's own line (see TrailSpec.down) */
+    down?: number;
   };
 }
 

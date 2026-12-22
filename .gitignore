@@ -9,6 +9,11 @@ coverage/
 .env*
 !.env.example
 
+# The fighters' source pictures (100 MB) stay on the designer's computer; the game's own cut pieces are in public/fighters
+scripts/fighter-parts/**/*.jpg
+scripts/fighter-parts/**/*.png
+scripts/fighter-parts/**/*.webp
+
 .aistudio/
 
 # Unity generated

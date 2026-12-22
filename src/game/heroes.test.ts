@@ -873,8 +873,8 @@ describe('The White Swan', () => {
 
   it('her stance is the drawn pose: hands joined above her head, legs in a diamond', () => {
     const idle = pb.idlePose;
-    // Hands meet, above the head
-    expect(dist(idle.leftHand, idle.rightHand)).toBeLessThan(2);
+    // Hands meet, above the head (the back one a touch lower, as the player posed it)
+    expect(dist(idle.leftHand, idle.rightHand)).toBeLessThan(3);
     expect(idle.leftHand.y).toBeLessThan(idle.head.y);
     // Elbows rounded out either side
     expect(Math.abs(idle.leftElbow.x - idle.rightElbow.x)).toBeGreaterThan(15);
@@ -888,7 +888,7 @@ describe('The White Swan', () => {
     for (const m of pb.moves.filter((x) => x.tier <= 4)) {
       for (const k of m.sequence!) {
         const p = keyToPlayerPose(k);
-        expect(dist(p.leftHand, p.rightHand), m.name).toBeLessThan(2);
+        expect(dist(p.leftHand, p.rightHand), m.name).toBeLessThan(3);
         expect(p.leftHand.y, m.name).toBeLessThan(p.head.y);
         // Every hit is a kick, never a punch
         if (k.trail) expect(dist(k.trail.end, p.head), m.name).toBeGreaterThan(20);
@@ -1181,26 +1181,19 @@ describe('The Kid', () => {
     expect(isHeroUnlocked('kid', after(1800))).toBe(true);
   });
 
-  it('in tier 4 he stays in the crane: every hit is the raised foot, arms spread like wings, and he ends back on one leg', () => {
+  it('in tier 4 he stays up on one leg in the crane with his arms raised, and waits in the crane', () => {
     const tier4 = kid.moves.filter((m) => m.tier === 4);
     expect(tier4).toHaveLength(4);
     for (const m of tier4) {
       for (const k of m.sequence!) {
         const p = k.pose;
-        // Arms up and out like wings in every keyframe: both hands above the shoulders, either side of him
+        // Both fists raised above his chest in every keyframe
         expect(Math.max(p.frontHand.y, p.backHand.y), m.name).toBeLessThan(p.chest.y);
-        expect(p.frontHand.x - p.backHand.x, m.name).toBeGreaterThan(40);
-        // The front foot never touches the floor
-        expect(p.frontFoot.y, m.name).toBeLessThan(55);
-        // Every hit is that foot
-        if (k.trail) expect(dist(k.trail.end, p.frontFoot), m.name).toBeLessThan(26);
+        // Never on both feet: one foot is always off the floor (the designer's poses swap legs, and jump, in some)
+        expect(Math.min(p.frontFoot.y, p.backFoot.y), m.name).toBeLessThan(60);
       }
-      // He ends in the crane, standing on the back leg, which is also where he waits
-      const last = keyToPlayerPose(m.sequence!.at(-1)!);
-      expect(m.sequence!.at(-1)!.pose.backFoot.y, m.name).toBeGreaterThan(67);
-      expect(last.leftFoot).toEqual(m.restPose!.leftFoot);
-      expect(last.rightFoot).toEqual(m.restPose!.rightFoot);
-      expect(last.leftHand).toEqual(m.restPose!.leftHand);
+      // Every tier 4 move waits in the same crane
+      expect(m.restPose, m.name).toEqual(tier4[0].restPose);
     }
     for (const m of kid.moves) expect(!!m.restPose, m.name).toBe(m.tier === 4);
   });
@@ -1869,6 +1862,19 @@ describe('The Tin Man', () => {
         hands.add(`${p.leftHand.x.toFixed(2)},${p.leftHand.y.toFixed(2)},${p.rightHand.x.toFixed(2)},${p.rightHand.y.toFixed(2)}`);
       }
       expect(hands.size, m.name).toBeGreaterThan(1);
+    }
+  });
+
+  it('every hit of every combo is the axe: never a fist, a foot or his head', () => {
+    for (const m of H.moves) {
+      for (const k of m.sequence!) {
+        if (!k.trail) continue;
+        const p = keyToPlayerPose(k);
+        const [ex, ey] = [p.leftHand.x - p.leftElbow.x, p.leftHand.y - p.leftElbow.y];
+        const l = Math.hypot(ex, ey);
+        // Out along his lead forearm, as far as the axe head
+        expect(dist(k.trail.end, { x: p.leftHand.x + (ex / l) * 30, y: p.leftHand.y + (ey / l) * 30 }), m.name).toBeLessThan(0.5);
+      }
     }
   });
 

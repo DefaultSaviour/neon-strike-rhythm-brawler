@@ -1,3 +1,4 @@
+import { HERO_PARTS } from '../heroParts';
 import { AttackMove, SkeletonPose } from '../../types/game';
 import { FLOOR } from '../enemyMotion';
 import { armReaching, buildFighterPose, buildKey, comboMove, FighterSpec, handOf, LimbAngles, withHolds } from './poseBuilder';
@@ -23,8 +24,32 @@ import { armReaching, buildFighterPose, buildKey, comboMove, FighterSpec, handOf
 
 const TRAIL = '#ffe14f'; // jumpsuit yellow
 const F = FLOOR;
+/**
+ * Her katana in Gemini's sword hand (heroParts: swordHand, its grip and guard) with the blade the game draws out of
+ * the guard: how far the blade's tip is from her wrist (world units) and how far that line is turned up from her forearm (radians). Her sword hits trail out
+ * to that tip. (40 and 0.45 if the picture is missing.)
+ */
+/** The length of the blade the game draws out of the guard of her sword hand (world units) */
+export const BRIDE_BLADE_LENGTH = 34;
+const BLADE = (() => {
+  const p = HERO_PARTS.bride?.swordHand;
+  const g = p?.points?.grip;
+  const u = p?.points?.guard;
+  const torso = HERO_PARTS.bride?.torso;
+  if (!p || !g || !u || !torso) return { reach: 40, tilt: 0.45 };
+  // (world units per pixel of the cut pictures: the game draws every torso 31 long from pelvis to chest)
+  const world = 31 / Math.hypot(torso.b[0] - torso.a[0], torso.b[1] - torso.a[1]);
+  const hl = Math.hypot(u[0] - g[0], u[1] - g[1]) || 1;
+  const along = BRIDE_BLADE_LENGTH / world;
+  // (the tip: Gemini's painted blade's own tip, or out from the guard along the hilt for a drawn blade)
+  const tip = p.points?.tip ?? [u[0] + ((u[0] - g[0]) / hl) * along, u[1] + ((u[1] - g[1]) / hl) * along];
+  const dx = tip[0] - p.b[0];
+  const dy = tip[1] - p.b[1];
+  return { reach: Math.hypot(dx, dy) * world, tilt: -(Math.atan2(dy, dx) - Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0])) };
+})();
 /** How far a sword hit reaches past her hand: out to the tip of the blade. */
-const TIP = 40;
+export const BRIDE_BLADE_REACH = BLADE.reach;
+const TIP = BRIDE_BLADE_REACH;
 
 const straight = (deg: number): LimbAngles => ({ upper: deg, lower: deg });
 /** Both hands on the hilt in front of her, blade raised forward (the guard). */
@@ -49,7 +74,19 @@ const airborne = { pelvis: { x: 2, y: -2 }, frontLeg: { upper: 40, lower: 120 },
 type Key = FighterSpec & { ms?: number; oneHand?: boolean };
 
 /** How far behind her lead hand the rear hand grips the hilt. */
-const GRIP = 7;
+export const BRIDE_GRIP = 7;
+const GRIP = BRIDE_GRIP;
+/**
+ * How far her katana is tipped up from her lead forearm (radians) while both hands hold it, the way a sword sits in a
+ * fist (the drawing in fighterArt.ts tips it the same way): her hits then trail out to the tipped blade's end. With one
+ * hand (her tier 4 quick draw) the blade runs along her forearm.
+ */
+export const BRIDE_BLADE_TILT = BLADE.tilt;
+
+/** A sword hit trails out to the tipped-up blade (one hand or two: her sword hand holds it at the same angle) */
+function tipTrail(k: Key): Key {
+  return !k.trail ? k : { ...k, trail: { ...k.trail, turn: BRIDE_BLADE_TILT } };
+}
 
 /** Put the rear hand on the hilt just behind the lead hand, elbow hanging down. */
 function twoHanded(k: Key): Key {
@@ -78,7 +115,7 @@ function standBack(k: Key): Key {
 
 let nextId = 1101;
 function combo(tier: AttackMove['tier'], name: string, description: string, keys: Key[]): AttackMove {
-  return comboMove(nextId++, tier, name, description, withHolds(keys.map(standBack).map(twoHanded).map((k) => buildKey(k, TRAIL, k.ms ?? 0))));
+  return comboMove(nextId++, tier, name, description, withHolds(keys.map(standBack).map(twoHanded).map(tipTrail).map((k) => buildKey(k, TRAIL, k.ms ?? 0))));
 }
 
 /** The guard: long stance, both hands on the hilt, the blade angled up at them. */
@@ -103,7 +140,8 @@ const spinCut = (extra: Partial<Key> = {}): Key => ({ pelvis: { x: 0, y: 14 }, l
  * her (well below the rear timing circle), the rear hand at the same hip
  * where the scabbard would be.
  */
-const sheathed = (ms: number): Key => ({ ms, pelvis: { x: 0, y: 20 }, lean: 10, tilt: -6, frontArm: { upper: 100, lower: 130 }, backArm: { upper: 96, lower: 150 }, frontLeg: { x: 24, y: F }, backLeg: { x: -22, y: F }, oneHand: true });
+const sheathed = (ms: number): Key => ({ ms, pelvis: { x: 0, y: 20 }, lean: 10, tilt: -6, frontArm: { upper: 80, lower: 175 }, backArm: { upper: 96, lower: 150 }, frontLeg: { x: 24, y: F }, backLeg: { x: -22, y: F }, oneHand: true });
+// (her forearm points back: her sword hand holds the hilt tipped up from it, so the blade points down and back)
 /** The rear hand stays back at her hip while the lead hand cuts alone. */
 const atHip: LimbAngles = { upper: 110, lower: 150 };
 

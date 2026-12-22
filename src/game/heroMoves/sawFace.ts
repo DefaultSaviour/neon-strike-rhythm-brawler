@@ -27,8 +27,13 @@ import { SAW_FACE_POSE_EDITS } from './sawFacePoses';
 
 const TRAIL = '#ff7a1a'; // chainsaw orange
 const F = FLOOR;
-/** How far a saw hit reaches past his hand: out to the tip of the bar. */
-const TIP = 40;
+/**
+ * How far a saw hit reaches past the pose's hand: out to the tip of the bar as drawn. (Gemini's arms are shorter than
+ * the pose's, so the drawn bar ends this much past the pose's hand, not its own 40.)
+ */
+const TIP = 17;
+/** How far below the pose's own line the drawn tip is: his drawn legs are shorter than the pose's, so he stands lower. */
+const DROP = 6;
 
 const straight = (deg: number): LimbAngles => ({ upper: deg, lower: deg });
 /** The saw held low in front of him, the bar angled up at them (the guard). */
@@ -85,17 +90,17 @@ export const SAW_FACE_IDLE: SkeletonPose = buildFighterPose(twoHanded(standBack(
 /** Back on guard. */
 const guard = (ms: number): Key => ({ ms, ...stance, lean: 14, tilt: 6, frontArm: sawLow, backArm: freeBack });
 /** The thrust: the running saw driven straight at them. */
-const thrust = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 20, frontArm: straight(-4), backArm: freeBack, trail: { from: 'frontHand', reach: TIP }, ...extra });
+const thrust = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 20, frontArm: straight(-4), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP }, ...extra });
 /** A chop straight down from overhead. */
-const chop = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 22, frontArm: straight(30), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 24 }, ...extra });
+const chop = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 22, frontArm: straight(30), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 24 }, ...extra });
 /** A wide flat swing across at chest height. */
-const swing = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 16, frontArm: straight(2), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 28 }, ...extra });
+const swing = (extra: Partial<Key> = {}): Key => ({ ...lunge, lean: 16, frontArm: straight(2), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 28 }, ...extra });
 /** Ripping the saw upward, low to high. */
-const rip = (extra: Partial<Key> = {}): Key => ({ ...stance, lean: 6, tilt: -8, frontArm: { upper: -34, lower: -46 }, backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: -22 }, ...extra });
+const rip = (extra: Partial<Key> = {}): Key => ({ ...stance, lean: 6, tilt: -8, frontArm: { upper: -34, lower: -46 }, backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: -22 }, ...extra });
 /** A sweep across their legs from a crouch. */
-const sweep = (extra: Partial<Key> = {}): Key => ({ ...low, lean: 26, frontArm: straight(38), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 22 }, ...extra });
+const sweep = (extra: Partial<Key> = {}): Key => ({ ...low, lean: 26, frontArm: straight(38), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 22 }, ...extra });
 /** A big lumbering turn with the saw held out: the swing comes round as he spins. */
-const spinSwing = (extra: Partial<Key> = {}): Key => ({ pelvis: { x: 0, y: 16 }, lean: 2, frontArm: straight(6), backArm: freeBack, frontLeg: { x: 10, y: F }, backLeg: { x: -10, y: F }, spin: true, trail: { from: 'frontHand', reach: TIP, curve: 30 }, ...extra });
+const spinSwing = (extra: Partial<Key> = {}): Key => ({ pelvis: { x: 0, y: 16 }, lean: 2, frontArm: straight(6), backArm: freeBack, frontLeg: { x: 10, y: F }, backLeg: { x: -10, y: F }, spin: true, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 30 }, ...extra });
 
 /**
  * The dance, the end of every finisher: standing tall, leaning back, the
@@ -157,10 +162,10 @@ const BUILT_MOVES: AttackMove[] = [
   // ================= Tier 2: the chase =================
   combo(2, 'Lumbering Spin', 'Turns his whole body and the saw comes round with him', [spinSwing(), guard(170)]),
   combo(2, 'Hammer Down', 'A heavy chop that drives him down into a crouch', [
-    { ...low, lean: 30, frontArm: straight(44), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 24 } },
+    { ...low, lean: 30, frontArm: straight(44), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 24 } },
     guard(170),
   ]),
-  combo(2, 'Back and Forth', 'Swings across one way, then straight back the other', [swing(), { ms: 100, ...swing({ lean: 10, frontArm: straight(-14), trail: { from: 'frontHand', reach: TIP, curve: -28 } }) }]),
+  combo(2, 'Back and Forth', 'Swings across one way, then straight back the other', [swing(), { ms: 100, ...swing({ lean: 10, frontArm: straight(-14), trail: { from: 'frontHand', reach: TIP, down: DROP, curve: -28 } }) }]),
   combo(2, 'Chop and Thrust', 'Chops down, then drives the point of the bar in', [chop(), { ms: 100, ...thrust() }]),
   combo(2, 'Grinding Push', 'Leans his whole weight into a long, grinding thrust', [
     thrust({ pelvis: { x: 10, y: 24 }, lean: 26, frontLeg: { x: 38, y: F } }),
@@ -171,7 +176,7 @@ const BUILT_MOVES: AttackMove[] = [
   combo(3, 'Three Swings', 'Across, down and back up, without stopping', [swing(), { ms: 90, ...chop() }, { ms: 90, ...rip() }]),
   combo(3, 'Low and High', 'Sweeps their legs, then swings high across the shoulders', [sweep(), { ms: 110, ...swing({ frontArm: straight(-12) }) }]),
   combo(3, 'Leaping Chop', 'Leaps in and chops down from above', [
-    { ...airborne, lean: 16, frontArm: straight(32), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 24 } },
+    { ...airborne, lean: 16, frontArm: straight(32), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 24 } },
     guard(180),
   ]),
   combo(3, 'Spin and Chop', 'Swings the saw round, then brings it down', [spinSwing(), { ms: 100, ...chop() }]),
@@ -179,12 +184,12 @@ const BUILT_MOVES: AttackMove[] = [
   // =================== Tier 3, continued (these were tier 4 before the dance) ===================
   combo(3, 'Frenzy', 'Two wild thrusts, one high and one low', [thrust({ frontArm: straight(-14) }), { ms: 90, ...thrust({ frontArm: straight(14) }) }]),
   combo(3, 'Kneeling Rip', 'Drops to one knee, sweeps low, then rips the saw up', [
-    { pelvis: { x: 2, y: 36 }, lean: 18, frontArm: straight(32), backArm: freeBack, frontLeg: { x: 26, y: F }, backLeg: { upper: 100, lower: 180 }, trail: { from: 'frontHand', reach: TIP, curve: 22 } },
+    { pelvis: { x: 2, y: 36 }, lean: 18, frontArm: straight(32), backArm: freeBack, frontLeg: { x: 26, y: F }, backLeg: { upper: 100, lower: 180 }, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 22 } },
     { ms: 110, ...rip() },
   ]),
   combo(3, 'Wild Spin', 'Spins twice with the saw held out, then back on guard', [spinSwing(), { ms: 100, ...spinSwing() }, guard(170)]),
   combo(3, 'Flying Swing', 'Leaps through the air with the saw held out flat', [
-    { ...airborne, lean: 10, frontArm: straight(2), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, curve: 26 } },
+    { ...airborne, lean: 10, frontArm: straight(2), backArm: freeBack, trail: { from: 'frontHand', reach: TIP, down: DROP, curve: 26 } },
     guard(190),
   ]),
 

@@ -18,10 +18,10 @@ import {
 import { getSavedHeroPoses, setSavedHeroPoses } from '../game/heroPoseLibrary';
 import { comboDuration, comboFrame } from '../game/combo';
 import { keyToPlayerPose } from '../game/heroMoves/poseBuilder';
-import { fighterTier } from '../game/fighterTier';
+import { FIGHTER_TIERS, fighterTier } from '../game/fighterTier';
 import { drawFighter, drawSlashCrescent } from './fighterArt';
 import { studioView } from './studioView';
-import { drawBackdrop, drawHandles, HANDLE_HINTS, SmallButton } from './studioShared';
+import { drawBackdrop, drawHandles, Guard, HANDLE_HINTS, SmallButton, useAskFirst } from './studioShared';
 
 /**
  * The Pose Studio's hero editor: pick a hero and one of their moves (or their
@@ -57,18 +57,27 @@ function withEditPose(edit: HeroPoseEdit, index: number, rig: PoseRig): HeroPose
 /** A pose as the hero's own skeleton. */
 const playerPose = (rig: PoseRig): SkeletonPose => keyToPlayerPose({ pose: assemblePose(rig, 0, false), ms: 0 });
 
-function drawHeroAt(ctx: CanvasRenderingContext2D, view: ReturnType<typeof studioView>, pose: SkeletonPose, hero: HeroId, alpha = 1, effect = true) {
+/** The combo tier (1 to 5) a slot belongs to: the stance shows the first tier's look */
+const slotTier = (hero: HeroDefinition, slot: string): number => (slot === STANCE_SLOT ? 1 : findMove(hero, slot)?.tier ?? 1);
+
+/** The fighter drawn as at the start of that combo tier: tier 4 and the top form (5) change some fighters' looks */
+const tierLook = (tier: number) => {
+  const combo = FIGHTER_TIERS[Math.max(0, Math.min(FIGHTER_TIERS.length - 1, tier - 1))].minCombo;
+  return { tier: fighterTier(combo), combo };
+};
+
+function drawHeroAt(ctx: CanvasRenderingContext2D, view: ReturnType<typeof studioView>, pose: SkeletonPose, hero: HeroId, tier: number, alpha = 1, effect = true) {
   const origin = view.toScreen({ x: 0, y: 0 });
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(origin.x, origin.y);
   ctx.scale(view.scale, view.scale);
-  drawFighter(ctx, pose, { tier: fighterTier(0), facing: 1, time: performance.now() / 1000, hero, random: () => 0.5, noBuild: true });
+  drawFighter(ctx, pose, { ...tierLook(tier), facing: 1, time: performance.now() / 1000, hero, random: () => 0.5, noBuild: true });
   if (effect && pose.bladeSlash) drawSlashCrescent(ctx, pose.bladeSlash);
   ctx.restore();
 }
 
-function HeroThumb({ rig, hero }: { rig: PoseRig; hero: HeroId }) {
+function HeroThumb({ rig, hero, tier }: { rig: PoseRig; hero: HeroId; tier: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -81,12 +90,12 @@ function HeroThumb({ rig, hero }: { rig: PoseRig; hero: HeroId }) {
     c.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    drawHeroAt(ctx, studioView(w, h), playerPose(rig), hero, 1, false);
-  }, [rig, hero]);
+    drawHeroAt(ctx, studioView(w, h), playerPose(rig), hero, tier, 1, false);
+  }, [rig, hero, tier]);
   return <canvas ref={ref} style={{ width: 56, height: 68 }} />;
 }
 
-export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; modeSwitch: (confirm: () => boolean) => React.ReactNode }) {
+export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; modeSwitch: (guard: Guard) => React.ReactNode }) {
   const [saved, setSaved] = useState<HeroPoseLibrary>(() => getSavedHeroPoses());
   const [heroId, setHeroId] = useState<HeroId>(HEROES[1]?.id ?? HEROES[0].id);
   const [slot, setSlot] = useState<string>(() => baseHero(HEROES[1]?.id ?? HEROES[0].id).moves[0]?.name ?? STANCE_SLOT);
@@ -136,7 +145,9 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
     setDirty(true);
   }, []);
 
-  const confirmDiscard = () => !dirty || window.confirm('You have unsaved changes. Discard them?');
+  const { askFirst, askBar } = useAskFirst();
+  // Switching away just drops unsaved changes: only Save keeps them
+  const unsaved: Guard = (go) => go();
 
   const open = (id: HeroId, s: string, lib = saved) => {
     const edit = startingEdit(lib, id, s);
@@ -152,9 +163,11 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
   };
 
   const pick = (id: HeroId, s: string) => {
-    if ((id === heroId && s === slot) || !confirmDiscard()) return;
-    open(id, s);
-    setMessage('');
+    if (id === heroId && s === slot) return;
+    unsaved(() => {
+      open(id, s);
+      setMessage('');
+    });
   };
 
   const persist = (lib: HeroPoseLibrary, okMessage: string) => {
@@ -169,12 +182,13 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
   };
 
   const removeMine = () => {
-    if (!window.confirm(`Remove your "${slot}" for ${hero.label} and go back to the original?`)) return;
-    const mine = { ...(saved[heroId] ?? {}) };
-    delete mine[slot];
-    const lib = { ...saved, [heroId]: mine };
-    persist(lib, `${hero.label} is back to the original "${slot}".`);
-    open(heroId, slot, lib);
+    askFirst(`Remove your "${slot}" for ${hero.label} and go back to the original?`, 'Remove mine', () => {
+      const mine = { ...(saved[heroId] ?? {}) };
+      delete mine[slot];
+      const lib = { ...saved, [heroId]: mine };
+      persist(lib, `${hero.label} is back to the original "${slot}".`);
+      open(heroId, slot, lib);
+    });
   };
 
   const copyForClaude = async () => {
@@ -188,7 +202,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
   };
 
   const close = () => {
-    if (confirmDiscard()) onClose();
+    unsaved(onClose);
   };
 
   // Pose strip actions (the stance is a single pose)
@@ -271,6 +285,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
       const edit = draftRef.current;
       const h0 = baseHero(L.heroId);
       const index = Math.min(L.selected, edit.poses.length - 1);
+      const tier = slotTier(h0, L.slot);
 
       if (L.playing) {
         // Play the move the way the game does: snap into the hit, through each pose, back to the stance.
@@ -278,16 +293,17 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
         if (move?.sequence) {
           const built = applyEdit(move, edit);
           const keys = built.sequence!;
-          const rest = h0.idlePose;
+          // (a tier 4 move goes back to the pose the fighter holds through tier 4, as in the game)
+          const rest = move.restPose ?? h0.idlePose;
           const total = comboDuration(keys) + LOOP_PAUSE_SEC;
           const t = ((now - L.playStart) / 1000) % total;
           const f = comboFrame(t, rest, keys, rest, 0, (p) => p);
-          drawHeroAt(ctx, view, f.pose, L.heroId);
+          drawHeroAt(ctx, view, f.pose, L.heroId, tier);
         }
         return;
       }
       if (L.onion && edit.poses.length > 1 && index > 0) {
-        drawHeroAt(ctx, view, playerPose(edit.poses[index - 1]), L.heroId, 0.18, false);
+        drawHeroAt(ctx, view, playerPose(edit.poses[index - 1]), L.heroId, tier, 0.18, false);
       }
       const rig = edit.poses[index];
       // Show the hit effect on this pose, as the game will.
@@ -297,7 +313,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
         const built = applyEdit(move, edit).sequence!.filter((k) => !k.hold);
         if (built[index]) pose = keyToPlayerPose(built[index]);
       }
-      drawHeroAt(ctx, view, pose, L.heroId);
+      drawHeroAt(ctx, view, pose, L.heroId, tier);
       drawHandles(ctx, view, rig, L.hover);
     };
     raf = requestAnimationFrame(frame);
@@ -352,13 +368,16 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
 
   // --- layout --------------------------------------------------------------
 
-  const slots: Array<{ name: string; label: string }> = [
-    { name: STANCE_SLOT, label: 'Stance (between attacks)' },
-    ...hero.moves.filter((m) => m.sequence).map((m) => ({ name: m.name, label: `Tier ${m.tier} · ${m.name}` })),
-  ];
+  // The moves split up by combo tier (a fighter can look different from tier 4, and in the top form at tier 5)
+  const currentTier = isStance ? 0 : moveTier ?? 1;
+  const tierMoves = (t: number) => hero.moves.filter((m) => m.sequence && m.tier === t);
+  const tierTabs = [0, 1, 2, 3, 4, 5].filter((t) => t === 0 || tierMoves(t).length > 0);
+  const tierLabel = (t: number) => (t === 0 ? 'Stance' : t === 5 ? 'Tier 5 · top form' : `Tier ${t}`);
+  const edited = (t: number) => (t === 0 ? !!saved[heroId]?.[STANCE_SLOT] : tierMoves(t).some((m) => saved[heroId]?.[m.name]));
 
   return (
     <div className="fixed inset-0 z-50 bg-[#05060f] text-slate-200 flex flex-col overflow-y-auto font-mono">
+      {askBar}
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800">
         <div className="flex items-center gap-4">
@@ -366,7 +385,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
             <div className="text-lg font-black tracking-widest text-cyan-400">POSE STUDIO</div>
             <div className="text-[11px] text-slate-500">Reshape any fighter's moves</div>
           </div>
-          {modeSwitch(confirmDiscard)}
+          {modeSwitch(unsaved)}
         </div>
         <button onClick={close} className="p-2 rounded-lg border border-slate-700 hover:border-slate-500 cursor-pointer" aria-label="Close the studio">
           <X className="w-5 h-5" />
@@ -390,19 +409,39 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
             </button>
           ))}
         </div>
-        <select
-          value={slot}
-          onChange={(e) => pick(heroId, e.target.value)}
-          className="self-start bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs"
-          aria-label="Which move to edit"
-        >
-          {slots.map((s) => (
-            <option key={s.name} value={s.name}>
-              {s.label}
-              {saved[heroId]?.[s.name] ? ' ★' : ''}
-            </option>
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Combo tier">
+          {tierTabs.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={t === currentTier}
+              onClick={() => pick(heroId, t === 0 ? STANCE_SLOT : tierMoves(t)[0].name)}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                t === currentTier ? 'bg-cyan-400 border-cyan-300 text-black' : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-600'
+              }`}
+            >
+              {tierLabel(t)}
+              {edited(t) && <span className={t === currentTier ? 'text-black' : 'text-amber-300'} title="Has your edits"> ★</span>}
+            </button>
           ))}
-        </select>
+        </div>
+        {!isStance && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Which move to edit">
+            {tierMoves(currentTier).map((m) => (
+              <button
+                key={m.name}
+                onClick={() => pick(heroId, m.name)}
+                aria-pressed={m.name === slot}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                  m.name === slot ? 'bg-slate-800 border-cyan-400 text-white' : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600'
+                }`}
+              >
+                {m.name}
+                {saved[heroId]?.[m.name] && <span className="text-amber-300" title="Has your edits"> ★</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Canvas + side panel */}
@@ -422,7 +461,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
             />
             <div className="absolute top-2 left-3 text-xs text-slate-400 pointer-events-none">
               {hero.label} · {slot}
-              {moveTier && ` (tier ${moveTier})`} · {isStance ? 'Stance' : `Pose ${sel + 1} of ${draft.poses.length}`}
+              {moveTier && ` (${tierLabel(moveTier).toLowerCase()})`} · {isStance ? 'Stance' : `Pose ${sel + 1} of ${draft.poses.length}`}
               {sel === 0 && !isStance && <span className="text-cyan-300"> · the hit</span>}
               {dirty && <span className="text-amber-300"> · unsaved</span>}
             </div>
@@ -519,7 +558,7 @@ export function HeroPoseEditor({ onClose, modeSwitch }: { onClose: () => void; m
                 i === sel ? 'border-cyan-400 bg-cyan-400/10' : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
               }`}
             >
-              <HeroThumb rig={rig} hero={heroId} />
+              <HeroThumb rig={rig} hero={heroId} tier={currentTier || 1} />
               <span className="text-[10px] text-slate-400">{isStance ? 'Stance' : i === 0 ? 'Hit' : `Pose ${i + 1}`}</span>
             </button>
           ))}

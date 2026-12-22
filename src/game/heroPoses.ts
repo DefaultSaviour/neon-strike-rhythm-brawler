@@ -87,16 +87,18 @@ const TRAIL_LIMBS: Array<{ from: TrailSpec['from']; joint: (p: EnemyPose) => Poi
  */
 export function trailSource(pose: EnemyPose, trail: NonNullable<MoveKey['trail']>): { spec: TrailSpec; color: string; free: boolean } {
   let best = { error: Infinity, startError: Infinity, spec: { from: 'frontHand', reach: 14, curve: trail.curveOffset } as TrailSpec };
+  const down = trail.down ?? 0;
+  const tip = { x: trail.end.x, y: trail.end.y - down };
   for (const limb of TRAIL_LIMBS) {
     const j = limb.joint(pose);
     const e = limb.end(pose);
     const len = Math.hypot(e.x - j.x, e.y - j.y) || 1;
-    const reach = Math.hypot(trail.end.x - e.x, trail.end.y - e.y);
+    const reach = Math.hypot(tip.x - e.x, tip.y - e.y);
     const expected = { x: e.x + ((e.x - j.x) / len) * reach, y: e.y + ((e.y - j.y) / len) * reach };
-    const error = Math.hypot(expected.x - trail.end.x, expected.y - trail.end.y);
+    const error = Math.hypot(expected.x - tip.x, expected.y - tip.y);
     // A limb's trail starts 30% of the way down the limb (see trailFor)
     const startError = Math.hypot(j.x + (e.x - j.x) * 0.3 - trail.start.x, j.y + (e.y - j.y) * 0.3 - trail.start.y);
-    if (error < best.error) best = { error, startError, spec: { from: limb.from, reach, curve: trail.curveOffset } };
+    if (error < best.error) best = { error, startError, spec: { from: limb.from, reach, curve: trail.curveOffset, ...(down ? { down } : {}) } };
   }
   return { spec: best.spec, color: trail.color, free: best.error > 0.5 || best.startError > 0.5 };
 }

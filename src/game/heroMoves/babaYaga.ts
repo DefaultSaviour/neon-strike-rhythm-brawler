@@ -1,5 +1,7 @@
 import { AttackMove, SkeletonPose } from '../../types/game';
 import { FLOOR, LIMB } from '../enemyMotion';
+import { applyEdit } from '../heroPoses';
+import { BABA_YAGA_POSE_EDITS } from './babaYagaPoses';
 import { buildFighterPose, buildKey, comboMove, FighterSpec, LimbAngles, withHolds } from './poseBuilder';
 
 /**
@@ -133,7 +135,7 @@ function planted(name: string, description: string, keys: Key[]): AttackMove {
  * finishers), with at most two shots (three for the finishers). The last
  * pose is held long enough to read at game speed.
  */
-export const BABA_YAGA_MOVES: AttackMove[] = [
+const BUILT_MOVES: AttackMove[] = [
   // ======================= Tier 1: close-quarters basics =======================
   combo(1, 'Double Tap', 'Two shots, two-handed, rock steady', [
     { ...aimed(0), ...bullet() },
@@ -255,9 +257,12 @@ export const BABA_YAGA_MOVES: AttackMove[] = [
     { ms: 140, pelvis: { x: 4, y: 14 }, lean: 12, frontArm: straight(-6), backArm: straight(6), ...wide, prop: 'pistols', ...bullet('frontHand', 56) },
     { ms: 200, pelvis: { x: 4, y: 14 }, lean: 12, frontArm: straight(-6), backArm: straight(6), ...wide, prop: 'pistols' },
   ]),
-  combo(5, 'Last Bullet', 'One huge shot that throws his arms up, then he blows the smoke off the barrel', [
+  combo(5, 'Last Bullet', 'One huge shot that throws his arms up, then he brings the smoking gun back down in both hands', [
     { ...aimed(-2), ...bullet('frontHand', 90) },
     { ms: 200, ...kickedBack({ frontArm: straight(-50), frontLeg: { x: 16, y: F }, backLeg: { x: -30, y: F } }) },
-    { ms: 300, pelvis: { x: -4, y: 12 }, lean: 0, frontArm: { upper: 60, lower: -115 }, backArm: { upper: 95, lower: 80 }, frontLeg: { x: 14, y: F }, backLeg: { x: -24, y: F } },
+    { ms: 300, pelvis: { x: -4, y: 12 }, lean: 0, frontArm: { upper: 34, lower: -40 }, backArm: guard, support: true, frontLeg: { x: 14, y: F }, backLeg: { x: -24, y: F } },
   ]),
 ];
+
+/** The moves, with the poses the designer drew in the Pose Studio (babaYagaPoses.ts) in place of the built ones. */
+export const BABA_YAGA_MOVES: AttackMove[] = BUILT_MOVES.map((m) => (BABA_YAGA_POSE_EDITS[m.name] ? applyEdit(m, BABA_YAGA_POSE_EDITS[m.name]) : m));

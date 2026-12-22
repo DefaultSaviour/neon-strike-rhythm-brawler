@@ -148,9 +148,9 @@ export const LITTLE_DRAGON_MOVES: AttackMove[] = [
   ]),
   combo(2, 'Hurricane Kick', 'Leaps and whirls like a propeller, legs scything round', [
     { pelvis: { x: 0, y: -12 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(-3), backLeg: straight(177), trail: { from: 'frontFoot', reach: 16, curve: 18 } },
-    { ms: 55, pelvis: { x: 2, y: -14 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(90), backLeg: straight(-90) },
+    { ms: 55, pelvis: { x: 2, y: -14 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(58), backLeg: straight(-122) },
     { ms: 55, pelvis: { x: 4, y: -14 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(177), backLeg: straight(-3), trail: { from: 'backFoot', reach: 16, curve: 18 } },
-    { ms: 55, pelvis: { x: 6, y: -12 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(-90), backLeg: straight(90) },
+    { ms: 55, pelvis: { x: 6, y: -12 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(-58), backLeg: straight(122) },
     { ms: 55, pelvis: { x: 8, y: -10 }, lean: -8, frontArm: { upper: 150, lower: 120 }, backArm: { upper: 30, lower: -40 }, frontLeg: straight(-3), backLeg: straight(177), trail: { from: 'frontFoot', reach: 16, curve: 18 } },
     { ms: 110, pelvis: { x: 6, y: 24 }, lean: 0, frontArm: straight(-8), backArm: straight(188), frontLeg: { x: 28, y: F }, backLeg: { x: -18, y: F } },
   ]),

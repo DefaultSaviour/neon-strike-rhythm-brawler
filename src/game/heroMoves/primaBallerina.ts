@@ -70,15 +70,20 @@ const DIAMOND_Y = 16.5;
  */
 const NECK = 16;
 
-/** Both hands meet just above her head, the elbows rounded out wide either side. */
+/**
+ * Both hands meet just above and a little behind her head, the elbows rounded out either side (the player's pose from
+ * the Pose Studio: the front elbow out in front of her face, the back one behind her head). Tiers 1-4 only: the tier 5
+ * finishers set their own arms.
+ */
 function withCrown(k: Key): FighterSpec {
   const base: FighterSpec = { neck: NECK, ...k };
   if (!k.crown) return base;
   const spec: FighterSpec = { ...base, frontArm: { upper: -60, lower: -120 }, backArm: { upper: -120, lower: -60 } };
   const h = headOf(spec);
-  // Just above the top of her head (the head is 9 across, so this clears it)
-  const join = { x: h.x, y: h.y - 12 };
-  return { ...spec, frontArm: armReaching(spec, 'front', join), backArm: armReaching(spec, 'back', join, true) };
+  // Just above the top of her head (the head is 9 across, so this clears it), the back hand a touch lower
+  const front = { x: h.x - 6, y: h.y - 12.3 };
+  const back = { x: h.x - 6.3, y: h.y - 9.8 };
+  return { ...spec, frontArm: armReaching(spec, 'front', front, true), backArm: armReaching(spec, 'back', back) };
 }
 
 /**
