@@ -111,6 +111,8 @@ export interface SkeletonPose {
   scarf?: Point2D[];
   /** A weapon held in the lead hand during this pose (drawn by fighterArt) */
   prop?: 'nunchaku' | 'pistol' | 'pistols' | 'shotgun' | 'pencil' | 'gourd' | 'gourdSwing' | 'bench' | 'chair' | 'ropeOver' | 'ropeUnder' | 'meat' | 'pole' | 'post' | 'oilcan';
+  /** How far both hands are on the pistol in this pose: 1 = a two-handed grip, between 0 and 1 on the way in or out of one */
+  twoHands?: number;
   /** The gun in this hand fires in this pose (muzzle flash; the trail is the bullet streak) */
   shot?: 'lead' | 'rear';
   /** Turning fast in this pose (a pirouette): draws a spin blur round the body */
@@ -137,6 +139,8 @@ export interface MoveKey {
   ms: number;
   /** Weapon in the lead hand at this keyframe */
   prop?: SkeletonPose['prop'];
+  /** Both hands are on the pistol at this keyframe (1) or not (see SkeletonPose.twoHands) */
+  twoHands?: number;
   /** The gun in this hand fires on the way into this keyframe (needs a trail: it's the bullet streak) */
   shot?: SkeletonPose['shot'];
   /** Turning fast on the way into this keyframe (a pirouette) */

@@ -31,6 +31,8 @@ const straight = (deg: number): LimbAngles => ({ upper: deg, lower: deg });
 const relock: LimbAngles = { upper: 75, lower: -15 };
 /** Arms flung back for balance. */
 const armsBack: LimbAngles = { upper: 150, lower: 130 };
+/** Rear fist pulled back to the hip, elbow behind him: near the guard, so the arm has a short way to go. */
+const fistAtHip: LimbAngles = { upper: 135, lower: 30 };
 /** A leg tucked up under the body in the air. */
 const tucked: LimbAngles = { upper: 70, lower: 150 };
 
@@ -78,7 +80,7 @@ function combo(tier: AttackMove['tier'], name: string, description: string, keys
   const built = keys.map((k) => {
     const spec: Key = { prop: 'pistol', ...k };
     if (spec.support) spec.backArm = supportArm(spec);
-    return buildKey(spec, TRAIL, k.ms ?? 0);
+    return { ...buildKey(spec, TRAIL, k.ms ?? 0), ...(spec.support && { twoHands: 1 }) };
   });
   return comboMove(nextId++, tier, name, description, withHolds(built));
 }
@@ -94,7 +96,7 @@ const IDLE_SPEC: Key = {
   prop: 'pistol',
   support: true,
 };
-export const BABA_YAGA_IDLE: SkeletonPose = buildFighterPose({ ...IDLE_SPEC, backArm: supportArm(IDLE_SPEC) }, TRAIL);
+export const BABA_YAGA_IDLE: SkeletonPose = { ...buildFighterPose({ ...IDLE_SPEC, backArm: supportArm(IDLE_SPEC) }, TRAIL), twoHands: 1 };
 
 /** A wide, planted fighting base: the silhouette reads from across the screen. */
 const wide = { frontLeg: { x: 24, y: F }, backLeg: { x: -22, y: F } };
@@ -142,12 +144,12 @@ const BUILT_MOVES: AttackMove[] = [
     { ms: 110, ...aimed(-3, { pelvis: { x: 6, y: 14 } }), ...bullet() },
   ]),
   combo(1, 'Pistol Whip', 'Lunges in and cracks the gun down across the jaw', [
-    { ...lunge, lean: 26, frontArm: { upper: -30, lower: 40 }, backArm: armsBack, trail: { from: 'frontHand', reach: 20, curve: 18 } },
-    { ms: 160, ...lunge, lean: 34, frontArm: { upper: 50, lower: 80 }, backArm: armsBack },
+    { ...lunge, lean: 26, frontArm: { upper: 12, lower: -12 }, backArm: armsBack, trail: { from: 'frontHand', reach: 20, curve: 18 } },
+    { ms: 160, ...lunge, lean: 34, frontArm: { upper: 76, lower: 52 }, backArm: armsBack },
   ]),
   combo(1, 'Elbow-Shot', 'A big elbow to the face, then the arm unfolds into a point-blank shot', [
-    { ...lunge, lean: 22, frontArm: { upper: -5, lower: 175 }, backArm: guard, trail: { from: 'frontElbow', reach: 16, curve: 10 } },
-    { ms: 130, ...lunge, lean: 14, frontArm: straight(0), backArm: armsBack, ...bullet() },
+    { ...lunge, lean: 22, frontArm: { upper: -5, lower: -172 }, backArm: guard, trail: { from: 'frontElbow', reach: 16, curve: 10 } },
+    { ms: 130, ...lunge, lean: 14, frontArm: straight(0), backArm: fistAtHip, ...bullet() },
   ]),
   combo(1, 'Knee and Shoot', 'A high knee to the gut, then one shot down into the doubled-over target', [
     { pelvis: { x: 4, y: 4 }, lean: 6, frontArm: relock, backArm: armsBack, frontLeg: { upper: -65, lower: 80 }, backLeg: { x: -10, y: F }, trail: { from: 'frontKnee', reach: 18, curve: -6 } },
@@ -160,7 +162,7 @@ const BUILT_MOVES: AttackMove[] = [
 
   // ================= Tier 2: gun-fu (grapples mixed with shots) =================
   combo(2, 'Judo Throw Shot', 'Hip-throws the attacker over, then drops low and fires down at them', [
-    { pelvis: { x: 2, y: 20 }, lean: 50, frontArm: { upper: -40, lower: -10 }, backArm: { upper: 20, lower: 60 }, ...wide, trail: { from: 'frontHand', reach: 22, curve: 24 } },
+    { pelvis: { x: 2, y: 20 }, lean: 50, frontArm: { upper: 22, lower: -14 }, backArm: { upper: 60, lower: 20 }, ...wide, trail: { from: 'frontHand', reach: 22, curve: 24 } },
     { ms: 160, ...aimed(55, { pelvis: { x: 6, y: 32 }, lean: 24, frontLeg: { x: 30, y: F }, backLeg: { x: -22, y: F } }), ...bullet('frontHand', 40) },
   ]),
   combo(2, 'Arm Lock Triple Tap', 'Traps the arm with the rear hand and fires under it', [
@@ -174,7 +176,7 @@ const BUILT_MOVES: AttackMove[] = [
     { ms: 110, ...aimed(0), ...bullet() },
   ]),
   combo(2, 'Headshot Pivot', 'A spinning gun-butt to the temple, then he pivots and aims high', [
-    { ...lunge, lean: 18, tilt: -8, frontArm: { upper: -45, lower: 10 }, backArm: armsBack, trail: { from: 'frontHand', reach: 18, curve: -14 } },
+    { ...lunge, lean: 18, tilt: -8, frontArm: { upper: 5, lower: -45 }, backArm: armsBack, trail: { from: 'frontHand', reach: 18, curve: -14 } },
     { ms: 150, pelvis: { x: -2, y: 12 }, lean: -8, frontArm: straight(-26), backArm: armsBack, ...wide, ...bullet('frontHand', 60) },
   ]),
   combo(2, 'Dual Pistols', 'Both guns out at once: left, then right', [
@@ -193,8 +195,8 @@ const BUILT_MOVES: AttackMove[] = [
   ]),
   combo(3, 'Pencil Strike', 'Out of bullets: raises a pencil high and drives it down', [
     { ...lunge, lean: 18, frontArm: straight(2), backArm: straight(-12), prop: 'pencil', trail: { from: 'frontHand', reach: 16 } },
-    { ms: 130, pelvis: { x: 4, y: 12 }, lean: 0, frontArm: { upper: -95, lower: -75 }, backArm: straight(-12), ...wide, prop: 'pencil' },
-    { ms: 110, ...lunge, lean: 30, frontArm: { upper: 10, lower: 75 }, backArm: straight(-6), prop: 'pencil', trail: { from: 'frontHand', reach: 16, curve: 16 } },
+    { ms: 130, pelvis: { x: 4, y: 12 }, lean: 0, frontArm: { upper: -70, lower: -100 }, backArm: straight(-12), ...wide, prop: 'pencil' },
+    { ms: 110, ...lunge, lean: 30, frontArm: { upper: 78, lower: 42 }, backArm: straight(-6), prop: 'pencil', trail: { from: 'frontHand', reach: 16, curve: 16 } },
   ]),
   combo(3, 'Wall Run Shot', 'Runs up the wall sideways, fires down, then lands', [
     { pelvis: { x: 0, y: -18 }, lean: -34, frontArm: straight(22), backArm: armsBack, frontLeg: { upper: 20, lower: 100 }, backLeg: tucked, ...bullet('frontHand', 56) },
@@ -247,8 +249,8 @@ const BUILT_MOVES: AttackMove[] = [
   // ================= Tier 5: legendary finishers =================
   combo(5, 'Blacklisted', 'Front kick, hip throw, one shot down, then he holsters and walks', [
     { pelvis: { x: -2, y: 6 }, lean: -26, frontArm: relock, backArm: armsBack, frontLeg: straight(-20), backLeg: { x: -12, y: F }, trail: { from: 'frontFoot', reach: 20 } },
-    { ms: 130, pelvis: { x: 2, y: 20 }, lean: 50, frontArm: { upper: -40, lower: -10 }, backArm: { upper: 20, lower: 60 }, ...wide, trail: { from: 'frontHand', reach: 22, curve: 24 } },
-    { ms: 140, ...aimed(55, { pelvis: { x: 6, y: 32 }, lean: 24, frontLeg: { x: 30, y: F }, backLeg: { x: -22, y: F } }), ...bullet('frontHand', 40) },
+    { ms: 130, pelvis: { x: 2, y: 20 }, lean: 50, frontArm: { upper: 22, lower: -14 }, backArm: { upper: 60, lower: 20 }, ...wide, trail: { from: 'frontHand', reach: 22, curve: 24 } },
+    { ms: 180, ...aimed(55, { pelvis: { x: 6, y: 32 }, lean: 24, frontLeg: { x: 30, y: F }, backLeg: { x: -22, y: F } }), ...bullet('frontHand', 40) },
     { ms: 220, pelvis: { x: 0, y: 9 }, lean: 0, frontArm: { upper: 85, lower: 95 }, backArm: { upper: 95, lower: 80 }, frontLeg: { x: 14, y: F }, backLeg: { x: -14, y: F } },
   ]),
   combo(5, 'Baba Yaga', 'Two guns: fires ahead, spins to fire behind, and ends with both guns out front', [

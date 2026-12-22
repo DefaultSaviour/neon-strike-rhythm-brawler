@@ -50,6 +50,7 @@ export function blendPose(a: SkeletonPose, b: SkeletonPose, t: number): Skeleton
     rightFoot: mix(a.rightFoot, b.rightFoot),
     scarf: mixList(a.scarf, b.scarf),
     prop: b.prop ?? a.prop,
+    ...((a.twoHands || b.twoHands) && { twoHands: Math.max(0, Math.min(1, (a.twoHands ?? 0) + ((b.twoHands ?? 0) - (a.twoHands ?? 0)) * t)) }),
     shot: b.shot,
     spin: b.spin,
     flyingArm: b.flyingArm,
