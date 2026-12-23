@@ -62,17 +62,25 @@ export const ENEMY_SETS = {
     bass: { 1: 'bosun', 2: 'corsair', 3: 'punk' },
     high: { 1: 'cabinBoy', 2: 'parrot', 3: 'sailor' },
   },
+  ninjas: {
+    sub: { 1: 'shogun', 2: 'drifter', 3: 'oni' },
+    bass: { 1: 'shadow', 2: 'kunoichi', 3: 'sneaky' },
+    high: { 1: 'spark', 2: 'frog', 3: 'kitsune' },
+  },
 } satisfies Record<string, typeof ENEMY_ART>;
 export type EnemySet = keyof typeof ENEMY_SETS;
 
 /** Enemies drawn as people, not machines: a hit knocks them over whole, never into pieces (see knockOver in debrisPhysics.ts) */
 export const FALLS_WHOLE: ReadonlySet<string> = new Set(enemySetArt('oaps'));
+/** The ninjas: a hit finds only smoke and a log (see vanish in debrisPhysics.ts) */
+export const VANISHES: ReadonlySet<string> = new Set(enemySetArt('ninjas'));
 
 /** What the player reads about each set, in the order the Enemies tab shows them. */
 export const ENEMY_SET_LIST: ReadonlyArray<{ id: EnemySet; label: string; description: string }> = [
   { id: 'machines', label: 'Machines', description: 'Iron animals. They break into pieces.' },
   { id: 'oaps', label: 'The OAPs', description: 'Grannies and grandads with a bad temper. They fall over whole.' },
   { id: 'pirates', label: 'Bone Pirates', description: 'A crew of cheerful skeletons. They break into bones and gold coins.' },
+  { id: 'ninjas', label: 'The Ninjas', description: 'Hit one, and only a puff of smoke and a log are left.' },
 ];
 export const DEFAULT_ENEMY_SET: EnemySet = 'machines';
 

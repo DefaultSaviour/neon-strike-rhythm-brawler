@@ -25,11 +25,11 @@ def edge(line, wide=9):
     return [[(x, y - wide) for x, y in line] + [(x, y + wide) for x, y in reversed(line)]]
 
 
-def hanging(spec, outline, inside, left=864 + round((SLEEVE_BOX[2] - SLEEVE_BOX[0]) * ARM) + round((FORE_BOX[2] - FORE_BOX[0]) * ARM)):
+def hanging(spec, outline, inside, left=864 + round((SLEEVE_BOX[2] - SLEEVE_BOX[0]) * ARM) + round((FORE_BOX[2] - FORE_BOX[0]) * ARM), box=CHEST_BOX):
     """A head that hangs over the chest (a beard, long hair): `outline` goes all round it, and has a dark ink line, no neon,
-    in the area `inside`. The chest under it is the whole one of whoever shares its body, from beside the arms (CHEST_BOX):
+    in the area `inside`. The chest under it is the whole one of whoever shares its body, from beside the arms (`box`):
     `left` is where that starts."""
-    over = lambda p: (p[0] - CHEST_BOX[0] + left, p[1] - CHEST_BOX[1])
+    over = lambda p: (p[0] - box[0] + left, p[1] - box[1])
     head = {**spec['pieces']['head'], 'poly': outline, 'open': (), 'inked': [inside], 'smooth': 4}
     moved_piece = lambda c: {**c, 'poly': [over(p) for p in c['poly']], 'a': over(c['a']), 'b': over(c['b']), 'open': [[over(p) for p in q] for q in c['open']], 'inked': [[over(p) for p in q] for q in c['inked']]}
     chest, front = (moved_piece(spec['pieces'][name]) for name in ('torso', 'topTorso'))

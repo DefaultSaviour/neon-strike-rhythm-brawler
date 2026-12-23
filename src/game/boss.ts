@@ -71,6 +71,7 @@ export const BOSS_LOOKS: Record<BossKind, BossLook> = {
 const BOSS_NAMES: Partial<Record<EnemySet, Partial<Record<BossKind, string>>>> = {
   oaps: { leaper: 'Gran Slam', runner: 'Turbo Nan', twins: 'Grumpy Twins' },
   pirates: { leaper: 'Captain Rattle', runner: 'Speedy Bones', twins: 'Bosun Brothers' },
+  ninjas: { leaper: 'Shogun Stomp', runner: 'Quick Smoke', twins: 'Shadow Twins' },
 };
 
 export function bossName(kind: BossKind): string {

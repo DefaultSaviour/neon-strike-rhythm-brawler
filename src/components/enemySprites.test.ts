@@ -106,6 +106,29 @@ describe('enemies drawn from pictures', () => {
     expect(shatter('titan').some((p) => p.role === 'coin')).toBe(false);
   });
 
+  it('leaves only smoke, a log in its colour and throwing stars where a ninja stood', () => {
+    for (const who of enemySetArt('ninjas'))
+      for (const facing of [1, -1])
+        for (const power of [0.9, 2.4]) {
+          const pieces = shatter(who, 'run', facing, power);
+          const says = `${who} ${facing} ${power}`;
+          expect(pieces.some((p) => p.art || p.body), says).toBe(false);
+          const logs = pieces.filter((p) => p.role === 'log');
+          expect(logs.map((p) => p.accent), says).toEqual(['#ff1744']);
+          expect(Math.sign(logs[0].vx), says).toBe(-facing);
+          expect(pieces.filter((p) => p.role === 'star').length, says).toBe(4);
+          // The smoke hangs where he was, and is gone before the next enemy gets there
+          const smoke = pieces.filter((p) => p.role === 'smoke');
+          expect(smoke.length, says).toBeGreaterThan(4);
+          for (let t = 0; t < 0.55; t += 1 / 60) {
+            stepDebris(pieces, { floorY: 68, pitHalfWidth: 0, beltSpeed: 0, gravity: DEBRIS_GRAVITY }, 1 / 60);
+            for (const p of smoke) expect(Math.abs(p.x) < 60 && p.radius >= 0, says).toBe(true);
+          }
+          expect(pieces.some((p) => p.role === 'smoke'), says).toBe(false);
+          expect(pieces, says).toContain(logs[0]);
+        }
+  });
+
   it('starts to fall from the pose it was hit in, and ends limp', () => {
     const body = shatter('granny')[0].body!;
     expect(knockedOverPose(body, 0)).toEqual(body.from);
