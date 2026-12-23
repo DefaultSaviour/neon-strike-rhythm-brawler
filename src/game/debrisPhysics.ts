@@ -1,5 +1,5 @@
 import { FLOOR, type EnemyPose, type Point } from './enemyMotion';
-import { enemySetArt, FALLS_WHOLE } from './enemyStyles';
+import { enemySetArt, FALLS_WHOLE, VANISHES } from './enemyStyles';
 import { LIMB_WIDTH, TORSO_WIDTH } from './bodyProportions';
 import { HERO_PARTS } from './heroParts';
 
@@ -21,7 +21,7 @@ import { HERO_PARTS } from './heroParts';
 export type DebrisShape = 'segment' | 'circle' | 'shard';
 export type DebrisRole = 'head' | 'torso' | 'limb' | 'weapon' | 'shard' | 'body' | LooseItem;
 /** What an enemy that is not a machine loses when it is hit (a pearl can be a mint too) */
-export type LooseItem = 'curler' | 'pearl' | 'teeth' | 'sweet' | 'wool' | 'biscuit' | 'fish' | 'flower' | 'duck' | 'ball' | 'coin';
+export type LooseItem = 'curler' | 'pearl' | 'teeth' | 'sweet' | 'wool' | 'biscuit' | 'fish' | 'flower' | 'duck' | 'ball' | 'coin' | 'star' | 'log' | 'smoke';
 
 export interface DebrisPiece {
   id: number;
@@ -274,6 +274,11 @@ export function stepDebris(pieces: DebrisPiece[], world: DebrisWorld, dt: number
 
   for (let i = pieces.length - 1; i >= 0; i--) {
     const p = pieces[i];
+    if (p.role === 'smoke') {
+      drift(p, dt);
+      if (p.alpha <= 0) pieces.splice(i, 1);
+      continue;
+    }
     let strongestImpact = 0;
 
     for (let s = 0; s < steps; s++) {
@@ -382,6 +387,7 @@ export interface ShatterOptions {
  */
 export function shatterEnemy(opts: ShatterOptions, nextId: () => number): DebrisPiece[] {
   if (opts.art && FALLS_WHOLE.has(opts.art)) return knockOver(opts, opts.art, nextId);
+  if (opts.art && VANISHES.has(opts.art)) return vanish(opts, nextId);
   const rnd = opts.random ?? Math.random;
   // Convert the pose into world space: mirror for facing, scale around the feet.
   const toWorld = (pt: Point): Point => ({ x: pt.x * opts.facing * opts.scale, y: 68 - (68 - pt.y) * opts.scale });
@@ -599,6 +605,9 @@ const ITEM_LOOKS: Record<LooseItem, { half: number; radius: number; colours: str
   duck: { half: 2.4, radius: 3.6, colours: ['#ffd52e'] },
   ball: { half: 0, radius: 3.4, colours: ['#d8f23c'] },
   coin: { half: 0, radius: 2.9, colours: ['#ffcf30'] },
+  star: { half: 0, radius: 6, colours: ['#d3dee8'] },
+  log: { half: 21, radius: 8.5, colours: ['#a5683a'] },
+  smoke: { half: 0, radius: 11, colours: ['#f2f4fc'] },
 };
 
 /** Seconds a knocked-over enemy takes to go limp */
@@ -713,6 +722,74 @@ function knockOver(opts: ShatterOptions, who: string, nextId: () => number): Deb
   // (the first one goes back over the player's head, as a broken enemy's arm does)
   launchOverPlayer(bits[0], rnd);
   return [body, ...bits];
+}
+
+/** How many puffs of smoke a ninja leaves, and how long they last (seconds) */
+const PUFFS = 8;
+const SMOKE_TIME = 0.42;
+
+/** A puff of smoke slows down, swells and shrinks away to nothing (`halfLength`: its size at the start). Nothing stops it. */
+function drift(p: DebrisPiece, dt: number) {
+  const slow = Math.exp(-6 * dt);
+  p.vx *= slow;
+  p.vy *= slow;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.life += dt;
+  const t = p.life / p.maxLife;
+  p.radius = p.halfLength * Math.max(0, 1 + 1.2 * t - 2.2 * t * t * t);
+  if (t >= 1) p.alpha = 0;
+}
+
+/**
+ * Hit a ninja, and there is only a puff of smoke where he stood. A log with his colour round it flies off in his place,
+ * and a few throwing stars.
+ */
+function vanish(opts: ShatterOptions, nextId: () => number): DebrisPiece[] {
+  const rnd = opts.random ?? Math.random;
+  const sc = opts.scale;
+  const away = -opts.facing;
+  // (a handstand's chest is low: the middle of the body is the same either way up)
+  const middle = { x: opts.x + opts.pose.pelvis.x * opts.facing * sc, y: FLOOR - (FLOOR - (opts.pose.pelvis.y + opts.pose.chest.y) / 2) * sc };
+  const make = (role: LooseItem | 'shard', x: number, y: number, angle: number, half: number, radius: number, color: string, maxLife = (opts.maxLife ?? 3) + rnd()): DebrisPiece => {
+    const shape = role === 'shard' ? 'shard' : half ? 'segment' : 'circle';
+    return { id: nextId(), shape, role, x, y, vx: 0, vy: 0, angle, vAngle: 0, halfLength: half, radius, ...massProperties(shape, half, radius), color, accent: opts.accent, heat: 1, life: 0, maxLife, alpha: 1, inPit: false };
+  };
+  const item = (role: LooseItem, x: number, y: number, angle: number) => {
+    const { half, radius, colours } = ITEM_LOOKS[role];
+    return make(role, x, y, angle, half * sc, radius * sc, colours[0]);
+  };
+
+  const log = item('log', middle.x, middle.y, -Math.PI / 2);
+  // (the cloth tied round it is his colour, which shows the sound he was)
+  log.accent = opts.color;
+  // (the bigger, the heavier, as in knockOver)
+  log.vx = (away * Math.min(480, (250 + rnd() * 110) * opts.power)) / (sc * sc * sc);
+  log.vy = -(420 + rnd() * 110) * Math.min(1.4, 0.8 + 0.2 * opts.power);
+  log.vAngle = away * (7 + rnd() * 5) * Math.min(2, opts.power);
+
+  const bits: DebrisPiece[] = [];
+  for (let i = 0; i < 4; i++) bits.push(item('star', middle.x + (rnd() - 0.5) * 16 * sc, middle.y - rnd() * 24 * sc, rnd() * Math.PI));
+  for (let i = 0; i < 3 + opts.extraShards; i++) bits.push(make('shard', middle.x + (rnd() - 0.5) * 18 * sc, middle.y + (rnd() - 0.5) * 28 * sc, rnd() * Math.PI * 2, (4 + rnd() * 5) * sc, 1, i % 2 ? opts.accent : opts.color));
+  for (const p of bits) throwLoose(p, away, opts.power, rnd);
+  launchOverPlayer(bits[0], rnd);
+
+  // The smoke is drawn over the rest: it opens all round him, and the log comes out of it
+  const smoke = Array.from({ length: PUFFS }, (_, i) => {
+    // (the last one is the biggest, in the middle)
+    const out = i < PUFFS - 1 ? 1 : 0;
+    const a = (i / (PUFFS - 1)) * Math.PI * 2 + rnd() * 0.5;
+    const puff = item('smoke', middle.x + out * Math.cos(a) * 9 * sc, middle.y + out * Math.sin(a) * 22 * sc, 0);
+    puff.radius *= out ? 0.8 + rnd() * 0.4 : 1.7;
+    puff.halfLength = puff.radius;
+    // (shaded in his colour, like the log's cloth)
+    puff.accent = opts.color;
+    puff.maxLife = SMOKE_TIME * (0.8 + rnd() * 0.4);
+    puff.vx = out * Math.cos(a) * 90 * sc;
+    puff.vy = out * Math.sin(a) * 70 * sc - 30;
+    return puff;
+  });
+  return [log, ...bits, ...smoke];
 }
 
 export interface BurstOptions {

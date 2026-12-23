@@ -150,8 +150,8 @@ export function enemyJoints(pose: EnemyPose, band: FrequencyBand, tier: EnemyTie
 export function onEnemyHead(ctx: Ctx, pose: EnemyPose, band: FrequencyBand, tier: EnemyTier, draw: () => void): boolean {
   const art = enemyArtName(band, tier);
   if (!art || !heroSpritesReady(art) || pose.upsideDown) return false;
-  // (the pirates' captain has his own big hat on)
-  if (art === 'captain') return true;
+  // (these two have their own: the pirates' captain a big hat, the ninjas' shogun a horned helmet)
+  if (art === 'captain' || art === 'shogun') return true;
   const drawn = drawnPose(art, pose, false);
   const name = pose.facingCamera && HERO_PARTS[art].topTorso ? 'topTorso' : 'torso';
   const torso = HERO_PARTS[art][name]!;

@@ -426,7 +426,7 @@ function drawKnockedOver(ctx: CanvasRenderingContext2D, p: DebrisPiece, heat: nu
 }
 
 /** What each loose item looks like, `r` its radius and `l` half its length. The outline is dark ink, drawn by `ink()`. */
-const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, l: number, color: string, ink: () => void) => void> = {
+const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, l: number, color: string, ink: () => void, accent: string) => void> = {
   pearl(ctx, r, _l, _color, ink) {
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ink();
@@ -573,6 +573,61 @@ const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, 
       ctx.stroke();
     }
   },
+  star(ctx, r, _l, _color, ink) {
+    // (a throwing star: four points and a hole)
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const d = i % 2 ? r * 0.42 : r * 1.25;
+      ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ink();
+    ctx.fillStyle = '#05090f';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  log(ctx, r, l, _color, ink, accent) {
+    ctx.roundRect(-l, -r, l * 2, r * 2, r * 0.5);
+    ink();
+    // (the bark: a dark side and a few cracks)
+    ctx.fillStyle = '#74432a';
+    ctx.beginPath();
+    ctx.roundRect(-l + 0.6, r * 0.3, l * 2 - 1.2, r * 0.7 - 0.6, r * 0.3);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [x, y, w] of [[-0.7, -0.45, 0.4], [-0.55, 0.1, 0.3], [0.4, -0.5, 0.25], [0.35, 0.05, 0.35]]) {
+      ctx.moveTo(x * l, y * r);
+      ctx.lineTo((x + w) * l, y * r);
+    }
+    ctx.stroke();
+    // (the cloth round its middle)
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.rect(-l * 0.2, -r - 0.8, l * 0.42, r * 2 + 1.6);
+    ink();
+    // (the cut end, with its rings)
+    ctx.fillStyle = '#efca92';
+    ctx.beginPath();
+    ctx.ellipse(l, 0, r * 0.45, r, 0, 0, Math.PI * 2);
+    ink();
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(l, 0, r * 0.22, r * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  },
+  smoke(ctx, r, _l, color, _ink, accent) {
+    // (a soft round cloud: shaded in the enemy's colour below, light above)
+    ctx.fillStyle = accent;
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(-r * 0.12, -r * 0.16, r * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  },
 };
 
 /** Something that came off a person who was knocked over */
@@ -585,7 +640,7 @@ function drawLooseBit(ctx: CanvasRenderingContext2D, p: DebrisPiece, item: Loose
   LOOSE_ITEMS[item](ctx, p.radius, p.halfLength + p.radius * 0.4, p.color, () => {
     ctx.fill();
     ctx.stroke();
-  });
+  }, p.accent);
 }
 
 /** A struck enemy's own drawn piece, white-hot at first. False until its pictures have loaded. */

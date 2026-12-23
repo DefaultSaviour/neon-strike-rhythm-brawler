@@ -86,9 +86,8 @@ describe('the set of enemies', () => {
     expect(start().unseenUnlocks().enemies).toEqual([]);
     store.neon_strike_seen_unlocks_v1 = JSON.stringify(['hero:striker']);
     const engine = start();
-    expect(engine.unseenUnlocks().enemies).toEqual(['oaps', 'pirates']);
-    engine.markUnlockSeen('enemies', 'oaps');
-    engine.markUnlockSeen('enemies', 'pirates');
+    expect(engine.unseenUnlocks().enemies).toEqual(['oaps', 'pirates', 'ninjas']);
+    for (const set of ['oaps', 'pirates', 'ninjas']) engine.markUnlockSeen('enemies', set);
     expect(start().unseenUnlocks().enemies).toEqual([]);
   });
 
