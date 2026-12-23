@@ -145,7 +145,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
         aria-label="Fighter"
         style={{ left: 0, top: u(18), bottom: 0, width: '34%', background: 'linear-gradient(160deg, #1a0b18, rgba(7,7,12,0) 75%)', clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
       >
-        <div className="absolute font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ left: u(5), top: u(3), fontSize: `max(10px, ${u(2.3)})` }}>
+        <div className="absolute font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ left: u(5), top: u(3), fontSize: `max(11px, ${u(2.3)})` }}>
           FIGHTER {unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
         </div>
         <div className="absolute arc-display arc-skew whitespace-nowrap" style={{ left: u(5), top: u(7), fontSize: u(6), maxWidth: '86%' }}>
@@ -242,7 +242,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
                   ))}
                 </span>
               )}
-              <span className="font-mono font-extrabold shrink-0 text-right max-[700px]:hidden" style={{ fontSize: `max(10px, ${u(2.1)})`, width: u(11), color: sel ? '#000' : 'var(--muted)' }}>
+              <span className="font-mono font-extrabold shrink-0 text-right max-[700px]:hidden" style={{ fontSize: `max(11px, ${u(2.1)})`, width: u(11), color: sel ? '#000' : 'var(--muted)' }}>
                 {Math.round(t.bpm)} BPM
               </span>
               <span className="arc-display shrink-0 text-center" style={{ fontSize: u(4.2), width: u(7), color: best ? (sel ? 'var(--pink)' : '#fff') : sel ? '#9a9cab' : '#3c4363' }}>
@@ -262,7 +262,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
           <span className="arc-display" style={{ fontSize: u(4.2) }}>
             {analyzing ? `Reading your song… ${Math.round(progress * 100)}%` : '+ Import your own song'}
           </span>
-          {importError && <span className="text-pink-300 truncate" style={{ fontSize: `max(10px, ${u(2.2)})` }}>{importError}</span>}
+          {importError && <span className="text-pink-300 truncate" style={{ fontSize: `max(11px, ${u(2.2)})` }}>{importError}</span>}
         </button>
         <input ref={fileRef} type="file" accept="audio/mp3,audio/wav,audio/ogg,audio/mpeg" className="hidden" onChange={importFile} />
       </div>

@@ -18,12 +18,12 @@ import { dragAlong, PipMeter } from './arcade/PipMeter';
  */
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
-const small = `max(10px, ${u(2.3)})`;
+const small = `max(11px, ${u(2.3)})`;
 
 const HIT_SOUNDS: Array<{ id: HitSoundMode; label: string; note: string }> = [
   { id: 'surge', label: 'Boost', note: 'The song jumps louder for a moment' },
-  { id: 'both', label: 'Both', note: 'The boost, plus a short note in key with the song' },
-  { id: 'tone', label: 'Tone', note: 'A short note in key with the song' },
+  { id: 'both', label: 'Both', note: 'The boost, plus a soft note from the song' },
+  { id: 'tone', label: 'Tone', note: 'A soft note from the song on every hit' },
   { id: 'off', label: 'Off', note: 'No hit sound' },
 ];
 
@@ -307,7 +307,7 @@ export const OptionsScreen: React.FC<{
         <div role="status" className="font-bold text-[#ffc2d6] line-clamp-2" style={{ fontSize: `max(11px, ${u(2.6)})`, lineHeight: 1.3, paddingLeft: u(1) }}>
           {current.hint}
         </div>
-        <div className="arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ fontSize: `max(10px, ${u(2.2)})` }}>
+        <div className="arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ fontSize: `max(11px, ${u(2.2)})` }}>
           ↑↓ PICK · ←→ CHANGE · ESC BACK
         </div>
       </div>

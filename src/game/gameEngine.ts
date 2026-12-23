@@ -504,7 +504,7 @@ export class GameEngine {
     this.isAttacking = false;
     this.strikeActive = false;
     this.playerOffsetX = 0;
-    this.currentPose = { ...IDLE_POSE };
+    this.currentPose = { ...this.hero.idlePose };
     this.screenShake = 0;
     this.crowdPop = 0;
     this.cameraKick = { x: 0, zoom: 0 };

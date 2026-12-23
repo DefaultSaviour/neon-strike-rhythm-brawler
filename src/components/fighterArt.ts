@@ -145,8 +145,70 @@ const TURNS_ARMS: HeroId[] = ['striker', 'proWrestler', 'discoKing', 'stallion']
 /** Nothing in his hands (the Stallion's side of beef hangs in front of him) */
 const emptyHanded = (p: SkeletonPose) => !p.prop || p.prop === 'meat';
 
-/** The pose a hero is drawn in: his own way of holding his arms, then his joints where his drawn limbs put them. */
+/** These hold their weapon their own way in both hands, or along a forearm */
+const OWN_ELBOWS: HeroId[] = ['bride', 'sawFace', 'tinMan'];
+/** Things held in line with a forearm: turning it would turn them */
+const AIMED_PROPS: ReadonlySet<SkeletonPose['prop']> = new Set(['pistol', 'pistols', 'shotgun', 'pencil', 'nunchaku', 'bench', 'chair', 'pole', 'post']);
+
+/**
+ * The rule for every arm: an elbow never bends backwards. Where the upper arm hangs down, the hand is in front of the
+ * elbow or straight below it, never behind it with the elbow pointing forward.
+ *
+ * (The drawn shoulders sit further out than the poses' own. An arm that hung right in the pose swung in under them to
+ * reach its elbow, and came out bent the wrong way.)
+ *
+ * The hand stays where it is, and the elbow goes over to the other side of the arm. That is no jump: an arm goes from
+ * one bend to the other through straight, where both are the same.
+ */
+function elbowsBendForward(pose: SkeletonPose, hero: HeroId, facing: 1 | -1, top: boolean): SkeletonPose {
+  if (OWN_ELBOWS.includes(hero) || AIMED_PROPS.has(pose.prop) || !heroSpritesReady(hero)) return pose;
+  // (lying in the air or upside down there is no hanging down)
+  const upright = smooth(13, 20, pose.pelvis.y - pose.chest.y);
+  if (!upright) return pose;
+  const fix = (side: 'near' | 'far', elbow: Point2D, hand: Point2D) => {
+    const arm = heroDrawnArm(hero, pose, facing, side, top);
+    if (!arm) return undefined;
+    const bend = elbowBend(arm.shoulder, elbow, hand, facing);
+    // (not a flexed or a folded arm: there the hand is up)
+    const wrong = bend.flex <= 0 ? 0 : upright * smooth(30, 45, bend.upper) * (1 - smooth(150, 165, bend.upper)) * (1 - smooth(205, 225, bend.upper + bend.flex));
+    if (!wrong) return undefined;
+    const line = weaponAt(hand, arm.shoulder, 1).dir;
+    const out = (elbow.x - arm.shoulder.x) * line.y - (elbow.y - arm.shoulder.y) * line.x;
+    const over = { x: elbow.x - 2 * out * line.y, y: elbow.y + 2 * out * line.x };
+    return turnArm(arm.shoulder, arm.upper, arm.fore, { elbow, hand }, { elbow: over, hand }, wrong, undefined, facing);
+  };
+  const near = fix('near', pose.leftElbow, pose.leftHand);
+  const far = fix('far', pose.rightElbow, pose.rightHand);
+  if (!near && !far) return pose;
+  return { ...pose, ...(near && { leftElbow: near.elbow, leftHand: near.hand }), ...(far && { rightElbow: far.elbow, rightHand: far.hand }) };
+}
+
+/**
+ * How an arm is bent, in degrees, for someone who faces right. `upper`: where the upper arm points (0 forward, 90 down,
+ * 180 back). `flex`: how far the forearm turns from it (below 0: forward, as an elbow bends; above 0: backwards).
+ */
+export function elbowBend(shoulder: Point2D, elbow: Point2D, hand: Point2D, facing: 1 | -1) {
+  const angle = (a: Point2D, b: Point2D) => (Math.atan2(b.y - a.y, (b.x - a.x) * facing) * 180) / Math.PI;
+  const upper = (angle(shoulder, elbow) + 360) % 360;
+  return { upper, flex: ((angle(elbow, hand) - upper + 900) % 360) - 180 };
+}
+
+/** The pose a hero is drawn in: his own way of holding his arms, his joints where his drawn limbs put them, and no elbow bent backwards. */
 export function posedFor(given: SkeletonPose, hero: HeroId | undefined, facing: 1 | -1, top = false): SkeletonPose {
+  const pose = posedOwnWay(given, hero, facing, top);
+  if (!hero) return pose;
+  if (!given.between) return elbowsBendForward(pose, hero, facing, top);
+  // On the way from one pose of a move to the next the elbows are put right in those two, and the arms turn from the one
+  // to the other: an arm that whips round in between must not jump
+  const { a, b } = given.between;
+  const puts = (p: SkeletonPose) => {
+    const own = posedOwnWay(p, hero, facing, top);
+    return elbowsBendForward(own, hero, facing, top) !== own;
+  };
+  return puts(a) || puts(b) ? armsTurned(hero, pose, armsFor(given, facing > 0 ? 'right' : 'left'), facing, top) : pose;
+}
+
+function posedOwnWay(given: SkeletonPose, hero: HeroId | undefined, facing: 1 | -1, top: boolean): SkeletonPose {
   const skeleton = armsFor(given, facing > 0 ? 'right' : 'left');
   if (hero === 'sawFace' && heroSwordHandsReady('sawFace')) return twinArmsOnHandle('sawFace', heroStanding('sawFace', skeleton), facing, { up: -Math.PI, down: Math.PI }, 0, true);
   const drawn = (p: SkeletonPose) => (hero && heroSpritesReady(hero) ? heroDrawnPose(hero, p, facing, top) : p);
@@ -205,7 +267,7 @@ function armsTurned(hero: HeroId, pose: SkeletonPose, skeleton: SkeletonPose, fa
     const e = side === 'near' ? 'leftElbow' : 'rightElbow';
     const h = side === 'near' ? 'leftHand' : 'rightHand';
     const at = (p: Point2D, s: Point2D) => ({ x: p.x + here.shoulder.x - s.x, y: p.y + here.shoulder.y - s.y });
-    return turnArm(here.shoulder, here.upper, here.fore, { elbow: at(from[e], s1.shoulder), hand: at(from[h], s1.shoulder) }, { elbow: at(to[e], s2.shoulder), hand: at(to[h], s2.shoulder) }, t);
+    return turnArm(here.shoulder, here.upper, here.fore, { elbow: at(from[e], s1.shoulder), hand: at(from[h], s1.shoulder) }, { elbow: at(to[e], s2.shoulder), hand: at(to[h], s2.shoulder) }, t, undefined, facing);
   };
   const n = sides === 'far' ? undefined : arm('near');
   const f = sides === 'near' ? undefined : arm('far');
@@ -245,10 +307,12 @@ function armsBetween(hero: HeroId, from: SkeletonPose, to: SkeletonPose, stood: 
 }
 
 /** A drawn arm `t` of the way from one way of holding it to another: each bone turns, so its elbow never snaps across */
-function turnArm(shoulder: Point2D, upper: number, fore: number, from: { elbow: Point2D; hand: Point2D }, to: { elbow: Point2D; hand: Point2D }, t: number, front?: 1 | -1) {
+function turnArm(shoulder: Point2D, upper: number, fore: number, from: { elbow: Point2D; hand: Point2D }, to: { elbow: Point2D; hand: Point2D }, t: number, front?: 1 | -1, facing: 1 | -1 = 1) {
   const angle = (a: Point2D, b: Point2D) => Math.atan2(b.y - a.y, b.x - a.x);
   const mix = (a: number, b: number) => {
-    const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    let d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    // (exactly half a turn is as far either way: always the same one, or rounding picks another in every frame)
+    if (Math.abs(d) > Math.PI - 0.02) d = -Math.abs(d) * facing;
     // (nearly right round either way, it always goes the same way: in front of him, for a glove coming up on guard)
     const other = front && Math.abs(d) > 1.9 && Math.cos(a + d / 2) * front < 0;
     return a + (other ? d - Math.sign(d) * 2 * Math.PI : d) * t;

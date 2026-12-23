@@ -27,7 +27,7 @@ export interface BeatNote {
   band?: FrequencyBand;
   tier?: EnemyTier;
   color?: string;
-  /** Strongest frequency (Hz) in the note's band at the hit, used to tune the hit tone */
+  /** The note of the song's scale that sounds at the hit (Hz), for the hit tone (see audio/songKey.ts) */
   pitchHz?: number;
 }
 

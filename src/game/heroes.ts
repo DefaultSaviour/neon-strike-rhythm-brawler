@@ -3,8 +3,7 @@ import { keyToPlayerPose } from './heroMoves/poseBuilder';
 import { AttackMove, SkeletonPose } from '../types/game';
 import { getSavedHeroPoses } from './heroPoseLibrary';
 import { HeroPoseLibrary, heroWithEdits } from './heroPoses';
-import { IDLE_POSE } from './animations';
-import { STRIKER_MOVES } from './heroMoves/striker';
+import { STRIKER_IDLE, STRIKER_MOVES } from './heroMoves/striker';
 import { BABA_YAGA_IDLE, BABA_YAGA_MOVES } from './heroMoves/babaYaga';
 import { DISCO_KING_IDLE, DISCO_KING_MOVES } from './heroMoves/discoKing';
 import { DRUNKEN_MASTER_IDLE, DRUNKEN_MASTER_MOVES } from './heroMoves/drunkenMaster';
@@ -55,7 +54,7 @@ export const HEROES: HeroDefinition[] = [
     label: 'Neon Striker',
     tagline: 'The original, still unbeaten',
     description: 'The original cyber fighter: blades, flips and a flowing scarf',
-    idlePose: IDLE_POSE,
+    idlePose: STRIKER_IDLE,
     moves: STRIKER_MOVES,
     holdsPose: true,
     trailingScarf: true,

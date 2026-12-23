@@ -1,7 +1,7 @@
-import { AttackMove } from '../../types/game';
+import { AttackMove, SkeletonPose } from '../../types/game';
 import { FLOOR } from '../enemyMotion';
 import { trailingScarf } from '../motion';
-import { buildKey, comboMove, FighterSpec, LimbAngles, withHolds } from './poseBuilder';
+import { buildFighterPose, buildKey, comboMove, FighterSpec, LimbAngles, withHolds } from './poseBuilder';
 
 /**
  * THE NEON STRIKER: bare-handed, and as big and wild as the rig allows.
@@ -48,6 +48,25 @@ function move(tier: AttackMove['tier'], name: string, description: string, keys:
   built.pose.scarf = trailingScarf(undefined, built.pose.head, 1, 0, 0);
   return slam ? { ...built, slam: true } : built;
 }
+
+const stance = buildFighterPose(
+  {
+    pelvis: { x: -2, y: 18 },
+    lean: 12,
+    tilt: -7,
+    frontArm: { upper: 138, lower: 40 },
+    backArm: { upper: 22, lower: -32 },
+    frontLeg: { x: 24, y: F },
+    backLeg: { x: -32, y: F - 6 },
+  },
+  TRAIL
+);
+
+/** Low and leaning in: the far fist out in front, the near one at his hip, his chest open to us and his scarf behind him. */
+export const STRIKER_IDLE: SkeletonPose = {
+  ...stance,
+  scarf: trailingScarf(undefined, stance.head, 1, 0, 0),
+};
 
 export const STRIKER_MOVES: AttackMove[] = [
   // ============================ Tier 1 ============================

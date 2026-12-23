@@ -118,7 +118,7 @@ export const HUD: React.FC<HUDProps> = ({
     setTimeout(() => setSingleActive(false), 90);
   };
 
-  const label: React.CSSProperties = { fontSize: `max(9px, ${u(1.9)})`, letterSpacing: '0.2em', color: 'var(--muted)', fontWeight: 900 };
+  const label: React.CSSProperties = { fontSize: `max(11px, ${u(1.9)})`, letterSpacing: '0.2em', color: 'var(--muted)', fontWeight: 900 };
 
   return (
     <div className="hud absolute inset-0 pointer-events-none z-10 flex flex-col">
@@ -164,11 +164,11 @@ export const HUD: React.FC<HUDProps> = ({
           A short game box (a phone on its side, or upright) has no room for it over the fight,
           so there only the PRACTICE tag in the top bar shows (see .hud .practice-banner). */}
       {practice && (
-        <div className="practice-banner absolute inset-x-0 flex flex-col items-center text-center" style={{ top: u(35), gap: u(0.8) }}>
+        <div className="practice-banner absolute inset-x-0 flex flex-col items-center text-center" style={{ top: `max(${u(35)}, 176px)`, gap: u(0.8) }}>
           <span className="arc-tag" style={{ fontSize: u(3.6), padding: `${u(0.5)} ${u(2.6)}`, letterSpacing: '0.3em' }}>
             PRACTICE
           </span>
-          <span className="font-black" style={{ fontSize: u(2.2), color: 'var(--yellow)', textShadow: '0 2px 4px #000' }}>
+          <span className="font-black" style={{ fontSize: `max(11px, ${u(2.2)})`, color: 'var(--yellow)', textShadow: '0 2px 4px #000' }}>
             Getting hit won't end the song. Nothing counts toward unlocks.
           </span>
         </div>
@@ -201,13 +201,13 @@ export const HUD: React.FC<HUDProps> = ({
           <div className="arc-strip relative flex-1" style={{ height: `max(6px, ${u(1.5)})`, background: 'rgba(20, 20, 31, 0.9)' }} aria-hidden="true">
             <div className="absolute inset-y-0 left-0" style={{ width: `${progressRatio * 100}%`, background: 'linear-gradient(90deg, var(--cyan), var(--pink) 60%, var(--yellow))' }} />
           </div>
-          <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(10px, ${u(2.2)})`, color: 'var(--muted)' }}>
+          <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(11px, ${u(2.2)})`, color: 'var(--muted)' }}>
             <span style={{ color: '#fff' }}>{formatSongTime(playbackTime)}</span> / {formatSongTime(duration)}
           </span>
         </div>
 
         {/* What the enemies' colours mean */}
-        <div className="flex items-center justify-center font-black uppercase select-none" style={{ gap: u(3), fontSize: `max(9px, ${u(1.8)})`, letterSpacing: '0.16em' }}>
+        <div className="flex items-center justify-center font-black uppercase select-none" style={{ gap: u(3), fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.16em' }}>
           {[
             ['#ff1744', 'Sub / Kick', 'Sub & kicks (36–145 Hz): Titan, Breaker, Rammer'],
             ['#d84dff', 'Bassline', 'Bassline (105–300 Hz): Warlord, Ronin, Acid Dancer'],
@@ -256,7 +256,7 @@ export const HUD: React.FC<HUDProps> = ({
             <span className="arc-display arc-split hud-num" style={{ fontSize: u(7.5), color: gradeColor }}>
               {grade}
             </span>
-            <span className="font-black tabular-nums" style={{ fontSize: `max(9px, ${u(2)})`, color: 'var(--muted)' }}>
+            <span className="font-black tabular-nums" style={{ fontSize: `max(11px, ${u(2)})`, color: 'var(--muted)' }}>
               {accuracy}% ACC
             </span>
           </div>
@@ -268,7 +268,7 @@ export const HUD: React.FC<HUDProps> = ({
             </span>
             {/* The combo's score bonus */}
             {multiplier > 1 && (
-              <span className="arc-tag" style={{ fontSize: `max(9px, ${u(1.9)})`, padding: `${u(0.2)} ${u(1)}`, letterSpacing: '0.1em', marginTop: u(0.6) }}>
+              <span className="arc-tag" style={{ fontSize: `max(11px, ${u(1.9)})`, padding: `${u(0.2)} ${u(1)}`, letterSpacing: '0.1em', marginTop: u(0.6) }}>
                 ×{multiplier.toFixed(1)}
               </span>
             )}

@@ -192,7 +192,7 @@ export interface AdOffer {
  * unlocked; a note above says why an ad didn't count, if one didn't.
  */
 export const AdOfferButton: React.FC<{ offer: AdOffer; className?: string; style?: React.CSSProperties }> = ({ offer, className = '', style }) => {
-  const small = 'max(10px, calc(var(--u) * 2.3))';
+  const small = 'max(11px, calc(var(--u) * 2.3))';
   if (offer.done) {
     return (
       <span className={`font-bold text-[color:var(--yellow)] text-center ${className}`} style={{ fontSize: small }}>
@@ -213,7 +213,7 @@ export const AdOfferButton: React.FC<{ offer: AdOffer; className?: string; style
         </span>
         <span className="arc-offer-text min-w-0">
           <FitText>{offer.busy ? 'Loading ad…' : `Unlock ${offer.name}`}</FitText>
-          <FitText className="arc-offer-sub">{offer.busy ? 'One moment' : 'Watch an ad · now'}</FitText>
+          <FitText className="arc-offer-sub">{offer.busy ? 'One moment' : 'Watch an ad'}</FitText>
         </span>
       </button>
     </>

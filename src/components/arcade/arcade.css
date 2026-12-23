@@ -199,7 +199,7 @@
   padding: calc(var(--u) * 0.5) calc(var(--u) * 1.6);
   transform: skewX(-14deg);
   font-weight: 900;
-  font-size: calc(var(--u) * 2.4);
+  font-size: max(11px, calc(var(--u) * 2.4));
   letter-spacing: 0.18em;
 }
 
@@ -260,15 +260,15 @@
   color: var(--pink);
   transform: skewX(-10deg);
   font-style: normal;
-  font-size: max(10px, calc(var(--u) * 2.4));
+  font-size: max(11px, calc(var(--u) * 2.4));
 }
 .arc-btn.is-offer .arc-offer-text { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.4); }
 .arc-btn.is-offer .arc-offer-sub {
   font-family: Outfit, sans-serif;
   font-style: normal;
   font-weight: 800;
-  font-size: max(9px, calc(var(--u) * 1.9));
-  letter-spacing: 0.14em;
+  font-size: max(11px, calc(var(--u) * 1.9));
+  letter-spacing: 0.06em;
   color: rgba(255, 255, 255, 0.78);
 }
 .arc-btn.is-lg { height: calc(var(--u) * 14); font-size: calc(var(--u) * 6.6); }
@@ -277,7 +277,7 @@
   font-family: 'JetBrains Mono', monospace;
   font-style: normal;
   font-weight: 800;
-  font-size: max(9px, calc(var(--u) * 1.8));
+  font-size: max(11px, calc(var(--u) * 1.8));
   opacity: 0.55;
   letter-spacing: 0.05em;
 }
@@ -286,7 +286,7 @@
   font-family: Outfit, sans-serif;
   font-style: normal;
   font-weight: 800;
-  font-size: max(10px, calc(var(--u) * 2.2));
+  font-size: max(11px, calc(var(--u) * 2.2));
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -304,7 +304,7 @@
   font-family: Outfit, sans-serif;
   font-style: normal;
   font-weight: 900;
-  font-size: max(10px, calc(var(--u) * 2.4));
+  font-size: max(11px, calc(var(--u) * 2.4));
 }
 
 /* One line that shrinks to fit (FitText): never wraps, and leaves room for an italic last letter's lean */

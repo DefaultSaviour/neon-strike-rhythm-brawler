@@ -152,7 +152,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   // The progress bar is drawn at a fixed height; scale it to fit the top of the screen
   const barScale = (unit * 18) / BAR_HEIGHT;
   const best = runProgress?.previousBest ?? null;
-  const small = `max(10px, ${u(2.3)})`;
+  const small = `max(11px, ${u(2.3)})`;
 
   return (
     <ArcadeScreen label="Results">
@@ -160,7 +160,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       {runProgress && (
         <div className="absolute" style={{ left: u(5), right: u(5), top: u(2), height: u(23) }}>
           <div style={{ width: `${100 / barScale}%`, transform: `scale(${barScale})`, transformOrigin: '0 0' }}>
-            <RunProgressBar run={runProgress} heroId={heroId} hideCaption />
+            <RunProgressBar run={runProgress} heroId={heroId} hideCaption shownAt={barScale} />
           </div>
           <div className="absolute inset-x-0 flex justify-between font-black uppercase tracking-[0.12em]" style={{ top: u(18.6), fontSize: small }}>
             <span className="text-[color:var(--muted)]">
@@ -250,7 +250,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               ['Miss', scoreState.missCount, '#2c3250', '#fff'],
             ] as const
           ).map(([label, n, bg, fg]) => (
-            <div key={label} className="flex flex-col items-center justify-center font-black uppercase" style={{ height: u(8.6), background: bg, color: fg, transform: 'skewX(-10deg)', fontSize: `max(9px, ${u(1.8)})`, letterSpacing: '0.12em' }}>
+            <div key={label} className="flex flex-col items-center justify-center font-black uppercase" style={{ height: u(8.6), background: bg, color: fg, transform: 'skewX(-10deg)', fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.12em' }}>
               {label}
               <b className="arc-display" style={{ fontSize: u(4.2), letterSpacing: 0 }}>
                 {n}
@@ -281,7 +281,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               }}
               title="Your presses were steadily off: this moves the timing to match your setup"
             >
-              <span className="font-black uppercase whitespace-nowrap not-italic" style={{ fontFamily: 'Outfit, sans-serif', fontSize: `max(10px, ${u(2.2)})`, letterSpacing: '0.14em' }}>
+              <span className="font-black uppercase whitespace-nowrap not-italic" style={{ fontFamily: 'Outfit, sans-serif', fontSize: `max(11px, ${u(2.2)})`, letterSpacing: '0.14em' }}>
                 {Math.abs(averageTimingErrorMs)} ms {averageTimingErrorMs < 0 ? 'early' : 'late'}
               </span>
               <span className="whitespace-nowrap" style={{ fontSize: u(4.6) }}>

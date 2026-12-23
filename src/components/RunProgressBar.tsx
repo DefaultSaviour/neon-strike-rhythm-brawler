@@ -27,6 +27,8 @@ interface RunProgressBarProps {
   heroId?: HeroId;
   /** Leave out the line of text under the bar (the results screen writes its own, at its own size) */
   hideCaption?: boolean;
+  /** How much the whole bar is scaled on screen: its text is drawn bigger to make up for a small one, never under 11px */
+  shownAt?: number;
 }
 
 const HEIGHT = 150;
@@ -42,8 +44,11 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-export const RunProgressBar: React.FC<RunProgressBarProps> = ({ run, heroId, hideCaption = false }) => {
+export const RunProgressBar: React.FC<RunProgressBarProps> = ({ run, heroId, hideCaption = false, shownAt = 1 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // (read while painting: a new size must not start the dash again)
+  const scale = useRef(shownAt);
+  scale.current = shownAt;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -70,7 +75,7 @@ export const RunProgressBar: React.FC<RunProgressBarProps> = ({ run, heroId, hid
 
     const paint = (elapsed: number) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawFrame(ctx, width, run, elapsed, getHero(heroId));
+      drawFrame(ctx, width, run, elapsed, getHero(heroId), Math.max(11, 11 / scale.current));
     };
     const draw = (now: number) => {
       const elapsed = reduced ? animLength : (now - start) / 1000;
@@ -130,7 +135,7 @@ export const RunProgressBar: React.FC<RunProgressBarProps> = ({ run, heroId, hid
 // Drawing
 // ---------------------------------------------------------------------------
 
-function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgress, elapsed: number, hero: HeroDefinition) {
+function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgress, elapsed: number, hero: HeroDefinition, textSize: number) {
   ctx.clearRect(0, 0, width, HEIGHT);
   const barY = HEIGHT - 30;
   const x0 = PAD_X;
@@ -182,12 +187,12 @@ function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgres
 
   // Start / end labels
   ctx.save();
-  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.font = `600 ${textSize}px "JetBrains Mono", monospace`;
   ctx.fillStyle = '#64748b';
   ctx.textAlign = 'left';
-  ctx.fillText('0:00', x0 - 4, barY + 20);
+  ctx.fillText('0:00', x0 - 4, barY + 9 + textSize);
   ctx.textAlign = 'right';
-  ctx.fillText(formatSongTime(run.durationSec), x1 + 14, barY + 20);
+  ctx.fillText(formatSongTime(run.durationSec), x1 + 14, barY + 9 + textSize);
   ctx.restore();
 
   drawFlag(ctx, x1 + 6, barY, run.cleared && arrived);
@@ -235,7 +240,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgres
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.font = '800 9px "Outfit", sans-serif';
+    ctx.font = `800 ${textSize}px "Outfit", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText('BEST', bx, barY - 20);
     ctx.restore();
@@ -311,7 +316,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgres
     ctx.beginPath();
     ctx.arc(ux, barY - 22, 8 + t * 26, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.font = '900 10px "Outfit", sans-serif';
+    ctx.font = `900 ${textSize}px "Outfit", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = upTier.color;
     ctx.fillText(upTier.name, ux, barY - 58 - t * 10);
@@ -350,14 +355,14 @@ function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgres
     // A practice run reaches the end whatever happens, so it hasn't really cleared the song
     const label = run.cleared ? (run.hits ? 'FINISHED' : 'CLEARED!') : formatSongTime(run.reachedSec);
     ctx.save();
-    ctx.font = '900 12px "Outfit", sans-serif';
+    ctx.font = `900 ${textSize + 1}px "Outfit", sans-serif`;
     ctx.textAlign = 'center';
     const lx = Math.min(Math.max(runnerX, x0 + 20), x1 - 10);
     ctx.fillStyle = run.cleared ? '#ffe600' : '#ffd0d8';
     ctx.shadowColor = run.cleared ? '#ffe600' : '#ff2a5f';
     ctx.shadowBlur = 10;
     ctx.globalAlpha = Math.min(1, sinceArrival / 0.25);
-    ctx.fillText(label, lx, 14);
+    ctx.fillText(label, lx, textSize + 3);
     ctx.restore();
   }
 }

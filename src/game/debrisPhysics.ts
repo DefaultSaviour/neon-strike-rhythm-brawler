@@ -195,8 +195,9 @@ function collideWithFloor(p: DebrisPiece, world: DebrisWorld): number {
     const px = p.x + rx;
     const py = p.y + ry + p.radius;
 
-    // No floor over the pit: the piece just drops in.
-    if (Math.abs(px) < world.pitHalfWidth) continue;
+    // No floor over the pit: the piece just drops in. (A whole body is longer than the pit is wide: it would swing
+    // upright there, as if it stood up again. It is gone before it gets in: see fadeAtPit.)
+    if (Math.abs(px) < world.pitHalfWidth && !p.body) continue;
 
     const penetration = py - world.floorY;
     if (penetration <= 0) continue;
@@ -261,6 +262,19 @@ export function trimDebris(pieces: DebrisPiece[], max: number, halfWidth: number
   pieces.length = w;
 }
 
+/** A knocked-over body starts to fade this far from the pit (world units), at most this fast (alpha per second) */
+const BODY_FADE_LENGTH = 70;
+const BODY_FADE_RATE = 5;
+
+/** A body riding a belt fades as its front end nears the pit. */
+function fadeAtPit(p: DebrisPiece, world: DebrisWorld, dt: number) {
+  const low = p.y + p.radius + Math.abs(Math.sin(p.angle)) * p.halfLength;
+  if (world.pitHalfWidth <= 0 || low < world.floorY - 4) return;
+  const gap = Math.abs(p.x) - Math.abs(Math.cos(p.angle)) * p.halfLength - p.radius - world.pitHalfWidth;
+  const left = Math.max(0, Math.min(1, gap / BODY_FADE_LENGTH));
+  if (left < p.alpha) p.alpha = Math.max(left, p.alpha - BODY_FADE_RATE * dt);
+}
+
 /**
  * Advance all pieces by `dt` seconds. Mutates the pieces, removes finished ones
  * from the array in place, and reports impacts (for sparks) and pieces that
@@ -294,7 +308,7 @@ export function stepDebris(pieces: DebrisPiece[], world: DebrisWorld, dt: number
 
       if (!p.inPit) {
         strongestImpact = Math.max(strongestImpact, collideWithFloor(p, world));
-        if (Math.abs(p.x) < world.pitHalfWidth && p.y - p.radius > world.floorY) {
+        if (!p.body && Math.abs(p.x) < world.pitHalfWidth && p.y - p.radius > world.floorY) {
           p.inPit = true;
         }
       }
@@ -306,6 +320,13 @@ export function stepDebris(pieces: DebrisPiece[], world: DebrisWorld, dt: number
 
     p.life += dt;
     p.heat = Math.max(0, p.heat - HEAT_COOL_RATE * dt);
+    if (p.body) {
+      fadeAtPit(p, world, dt);
+      if (p.alpha <= 0) {
+        pieces.splice(i, 1);
+        continue;
+      }
+    }
 
     if (p.inPit) {
       // Keep falling into the dark; fade as it goes.

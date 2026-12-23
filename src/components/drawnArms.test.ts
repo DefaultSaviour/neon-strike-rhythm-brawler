@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Point2D, SkeletonPose } from '../types/game';
 import { getOrientedPose } from '../game/animations';
 import { comboDuration, comboFrame, COMBO_SNAP_SEC } from '../game/combo';
-import { getHero, HeroId } from '../game/heroes';
-import { posedFor } from './fighterArt';
+import { getHero, HEROES } from '../game/heroes';
+import { keyToPlayerPose } from '../game/heroMoves/poseBuilder';
+import { elbowBend, posedFor } from './fighterArt';
 import { heroDrawnArm, heroSpritesReady, heroStanding } from './heroSprites';
 
 const angle = (a: Point2D, b: Point2D) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 const turn = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
-/** Fighters with their own way of holding their arms (a weapon, a guard, a paw over the eyes), or with wide shoulders */
-const OWN_WAY: HeroId[] = ['bride', 'scarecrow', 'tinMan', 'stallion', 'lion', 'babaYaga', 'striker', 'dragon', 'proWrestler', 'discoKing'];
+const FIGHTERS = HEROES.map((h) => h.id);
 
 describe('the arms as they are drawn', () => {
   beforeAll(() => {
@@ -19,7 +19,7 @@ describe('the arms as they are drawn', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
-  it.each(OWN_WAY)('%s: never snap across from one pose to the next', (id) => {
+  it.each(FIGHTERS)('%s: never snap across from one pose to the next', (id) => {
     expect(heroSpritesReady(id)).toBe(true);
     const hero = getHero(id);
     const jumps: string[] = [];
@@ -40,6 +40,36 @@ describe('the arms as they are drawn', () => {
       }
     }
     expect(jumps).toEqual([]);
+  });
+
+  // The rule: where an upper arm hangs down, the hand is never behind the elbow with the elbow pointing forward.
+  // The Bride's hands are both on her sword, and an arm with a weapon in line with it stays on its aim.
+  it.each(FIGHTERS.filter((id) => id !== 'bride'))('%s: no elbow bends backwards', (id) => {
+    const hero = getHero(id);
+    const wrong: string[] = [];
+    let seen = 0;
+    const look = (label: string, given: SkeletonPose, top: boolean) => {
+      if (['pistol', 'pistols', 'shotgun', 'nunchaku'].includes(given.prop ?? '') || given.pelvis.y - given.chest.y < 20) return;
+      for (const facing of [1, -1] as const) {
+        const pose = facing > 0 ? given : getOrientedPose(given, 'left');
+        const p = posedFor(pose, id, facing, top);
+        const stood = heroStanding(id, pose, top);
+        for (const side of ['near', 'far'] as const) {
+          const [elbow, hand] = side === 'near' ? [p.leftElbow, p.leftHand] : [p.rightElbow, p.rightHand];
+          const { upper, flex } = elbowBend(heroDrawnArm(id, stood, facing, side, top)!.shoulder, elbow, hand, facing);
+          seen++;
+          if (upper > 45 && upper < 150 && flex > 10 && upper + flex < 205) wrong.push(`${label} ${facing} ${side}: upper arm ${upper.toFixed()}, bent back ${flex.toFixed()}`);
+        }
+      }
+    };
+    look('default pose', hero.idlePose, false);
+    look('default pose, top form', hero.idlePose, true);
+    for (const m of hero.moves) {
+      if (m.restPose) look(`tier ${m.tier} pose`, m.restPose, m.tier === 5);
+      m.sequence?.forEach((k, i) => look(`${m.name} ${i + 1}`, keyToPlayerPose(k), m.tier === 5));
+    }
+    expect(seen).toBeGreaterThan(8);
+    expect(wrong).toEqual([]);
   });
 
   it("the Bride's katana swings down past her hip, never up behind her head", () => {

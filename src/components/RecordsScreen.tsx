@@ -29,7 +29,7 @@ const RANKS: Array<{ id: Rank; label: string }> = [
 ];
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
-const small = `max(10px, ${u(2.3)})`;
+const small = `max(11px, ${u(2.3)})`;
 
 export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onClose }) => {
   const [rank, setRank] = useState<Rank>('score');
@@ -61,10 +61,10 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
 
   const ranked = rank === 'score' ? byScore(songs) : byCombo(songs);
   const tiles: Array<[string, string, string]> = [
-    ['Songs cleared', shortNumber(stats.songsCleared), 'var(--cyan)'],
-    ['Enemies down', shortNumber(stats.enemiesDefeated), 'var(--pink)'],
-    ['Perfect hits', shortNumber(stats.perfects), 'var(--yellow)'],
-    ['Time played', playTime(stats.playSeconds), '#fff'],
+    ['Songs won', shortNumber(stats.songsCleared), 'var(--cyan)'],
+    ['Enemies KO', shortNumber(stats.enemiesDefeated), 'var(--pink)'],
+    ['Perfects', shortNumber(stats.perfects), 'var(--yellow)'],
+    ['Play time', playTime(stats.playSeconds), '#fff'],
   ];
 
   return (
@@ -100,7 +100,7 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
           <div className="grid grid-cols-2" style={{ gap: u(1) }}>
             {tiles.map(([label, value, color]) => (
               <div key={label} className="arc-strip flex flex-col justify-center" style={{ height: u(12), minHeight: 44, padding: `0 ${u(3)}` }}>
-                <span className="font-black uppercase tracking-[0.12em] text-[color:var(--muted)] whitespace-nowrap" style={{ fontSize: `max(9px, ${u(1.9)})` }}>
+                <span className="font-black uppercase tracking-[0.04em] text-[color:var(--muted)] whitespace-nowrap" style={{ fontSize: `max(11px, ${u(1.9)})` }}>
                   {label}
                 </span>
                 <b className="arc-display whitespace-nowrap" style={{ fontSize: u(5), color }}>
@@ -182,10 +182,10 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
 
       {/* Where your best goes, and the keys */}
       <div className="absolute flex items-end justify-between" style={{ left: '38%', right: u(4), bottom: u(3.5), gap: u(3) }}>
-        <div className="font-bold text-[color:var(--muted)]" style={{ fontSize: `max(10px, ${u(2.2)})` }}>
+        <div className="font-bold text-[color:var(--muted)]" style={{ fontSize: `max(11px, ${u(2.2)})` }}>
           Your best song score also goes on the CrazyGames leaderboard.
         </div>
-        <div className="arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ fontSize: `max(10px, ${u(2.2)})` }}>
+        <div className="arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ fontSize: `max(11px, ${u(2.2)})` }}>
           ←→ RANK · ESC BACK
         </div>
       </div>
