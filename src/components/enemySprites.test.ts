@@ -94,6 +94,30 @@ describe('enemies drawn from pictures', () => {
         }
   });
 
+  it('rides the belt lying down and fades before the pit, at the speed of every song: nobody stands up again', () => {
+    for (const bpm of [120, 141, 160, 197, 200])
+      for (const who of FALLS_WHOLE)
+        for (const facing of [1, -1])
+          for (const power of [0.9, 1.6, 2.4]) {
+            const pieces = shatter(who, 'run', facing, power);
+            const body = pieces[0];
+            body.x = facing * -75;
+            const says = `${who} ${facing} ${power} at ${bpm} BPM`;
+            let lying = false;
+            let t = 0;
+            for (; pieces.includes(body) && t < 8; t += 1 / 60) {
+              stepDebris(pieces, { floorY: 68, pitHalfWidth: 44, beltSpeed: (220 * bpm) / 120, gravity: DEBRIS_GRAVITY, halfWidth: 260 }, 1 / 60);
+              const flat = Math.abs(Math.sin(body.angle)) < 0.2;
+              if (flat && body.y + body.radius > 64) lying = true;
+              // Once down it stays down, and what is left of it at the pit cannot be seen
+              if (lying && body.alpha > 0.1) expect(flat, `${says} after ${t.toFixed(2)} s`).toBe(true);
+              if (Math.abs(body.x) < 44) expect(body.alpha, says).toBeLessThan(0.1);
+            }
+            expect(pieces, says).not.toContain(body);
+            expect(t, says).toBeLessThan(5);
+          }
+  });
+
   it('breaks a skeleton pirate into its bones, and gold coins fly out', () => {
     for (const who of enemySetArt('pirates')) {
       const pieces = shatter(who, 'robot');

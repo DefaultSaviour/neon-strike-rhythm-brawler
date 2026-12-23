@@ -96,14 +96,16 @@ function mind(name: string, description: string, cut: Cut): AttackMove {
 }
 
 /** Relaxed and upright, lead hand out palm-up: "come on". */
+/** Arms down and open, his coat flying: he does not need a guard. */
 export const THE_ONE_IDLE: SkeletonPose = buildFighterPose(
   {
-    pelvis: { x: 0, y: 8 },
-    lean: 0,
-    frontArm: { upper: 40, lower: -55 },
-    backArm: relaxed,
-    frontLeg: { x: 14, y: F },
-    backLeg: { x: -14, y: F },
+    pelvis: { x: 0, y: 9 },
+    lean: -2,
+    tilt: 6,
+    frontArm: { upper: 122, lower: 98 },
+    backArm: { upper: 58, lower: 40 },
+    frontLeg: { x: 18, y: F },
+    backLeg: { x: -20, y: F - 3 },
   },
   TRAIL
 );

@@ -10,42 +10,42 @@ type Ctx = CanvasRenderingContext2D;
 
 /** Each prop's picture, and the point it hangs by (its pixels; the middle when not given) */
 export const PROP_PICTURES = {
-  dizzyStar: { url: '/fighters/drunkenMaster/dizzy-star.png' },
-  dizzyBird: { url: '/fighters/drunkenMaster/dizzy-bird.png' },
-  championBelt: { url: '/fighters/proWrestler/champion-belt.png' },
+  dizzyStar: { url: 'fighters/drunkenMaster/dizzy-star.png' },
+  dizzyBird: { url: 'fighters/drunkenMaster/dizzy-bird.png' },
+  championBelt: { url: 'fighters/proWrestler/champion-belt.png' },
   /** Hung by the middle, where the two wings meet */
-  swanTutu: { url: '/fighters/ballerina/swan-tutu.png', anchor: { x: 127.8, y: 62 } },
+  swanTutu: { url: 'fighters/ballerina/swan-tutu.png', anchor: { x: 127.8, y: 62 } },
   /** Hung by the middle of its band */
-  swanCrown: { url: '/fighters/ballerina/swan-crown.png', anchor: { x: 52.75, y: 43.5 } },
+  swanCrown: { url: 'fighters/ballerina/swan-crown.png', anchor: { x: 52.75, y: 43.5 } },
   /** Stood on its feet; its wings join it at CRANE_WING_ROOT */
-  crane: { url: '/fighters/kid/crane.png', anchor: { x: 103.25, y: 487.5 } },
+  crane: { url: 'fighters/kid/crane.png', anchor: { x: 103.25, y: 487.5 } },
   /** Hung by its root, at the left */
-  craneWing: { url: '/fighters/kid/crane-wing.png', anchor: { x: 22, y: 91 } },
+  craneWing: { url: 'fighters/kid/crane-wing.png', anchor: { x: 22, y: 91 } },
   /** Hung by the top of its hook */
-  sideOfBeef: { url: '/fighters/stallion/side-of-beef.png', anchor: { x: 61.8, y: 9.4 } },
-  petal: { url: '/fighters/bride/petal.png' },
+  sideOfBeef: { url: 'fighters/stallion/side-of-beef.png', anchor: { x: 61.8, y: 9.4 } },
+  petal: { url: 'fighters/bride/petal.png' },
   /** Hung by its middle; the ball itself is MIRROR_BALL_R across from there */
-  mirrorBall: { url: '/fighters/discoKing/mirror-ball.png', anchor: { x: 131.7, y: 134.2 } },
+  mirrorBall: { url: 'fighters/discoKing/mirror-ball.png', anchor: { x: 131.7, y: 134.2 } },
   /** Hung where the crossbar crosses the post; its foot is POST_FOOT below that */
-  post: { url: '/fighters/scarecrow/post.png', anchor: { x: 72.8, y: 48 } },
+  post: { url: 'fighters/scarecrow/post.png', anchor: { x: 72.8, y: 48 } },
   /** Hung by the bottom of its hook's bowl; the chain's top is HOOK_CHAIN above that */
-  meatHook: { url: '/fighters/sawFace/meat-hook.png', anchor: { x: 21.7, y: 298.3 } },
+  meatHook: { url: 'fighters/sawFace/meat-hook.png', anchor: { x: 21.7, y: 298.3 } },
   /** Baba Yaga's gold coin, hung by its middle; the coin itself is COIN_R across from there */
-  coin: { url: '/fighters/babaYaga/coin.png' },
+  coin: { url: 'fighters/babaYaga/coin.png' },
   /** Held where the hand closes round the grip; the muzzle is GUN_BORE[name] ahead of that and GUN_RISE[name] above */
-  pistol: { url: '/fighters/babaYaga/pistol.png', anchor: { x: 96, y: 164 } },
-  shotgun: { url: '/fighters/babaYaga/shotgun.png', anchor: { x: 218, y: 90 } },
+  pistol: { url: 'fighters/babaYaga/pistol.png', anchor: { x: 96, y: 164 } },
+  shotgun: { url: 'fighters/babaYaga/shotgun.png', anchor: { x: 218, y: 90 } },
   /** The Lion's tail and his top form's burning one, hung by the root (at the right; the tuft is at the left) */
-  lionTail: { url: '/fighters/lion/tail.png', anchor: { x: 365, y: 50 } },
-  lionTailFire: { url: '/fighters/lion/tail-fire.png', anchor: { x: 365, y: 105 } },
+  lionTail: { url: 'fighters/lion/tail.png', anchor: { x: 365, y: 50 } },
+  lionTailFire: { url: 'fighters/lion/tail-fire.png', anchor: { x: 365, y: 105 } },
   /** The Tin Man's axe, held by its leather grip, its head to the right and its edge down */
-  tinAxe: { url: '/fighters/lion/axe.png', anchor: { x: 75, y: 46 } },
+  tinAxe: { url: 'fighters/lion/axe.png', anchor: { x: 75, y: 46 } },
   /** The One's coat skirt, hung by the middle of its waistband; it sweeps back to the left (behind him facing right) */
-  coatTail: { url: '/fighters/theOne/coat-tail.png', anchor: { x: 215.5, y: 7.75 } },
+  coatTail: { url: 'fighters/theOne/coat-tail.png', anchor: { x: 215.5, y: 7.75 } },
   /** The Drunken Master's wine gourd, hung by its neck; its bottom is GOURD_LENGTH below that */
-  gourd: { url: '/fighters/drunkenMaster/gourd.png', anchor: { x: 82, y: 20 } },
+  gourd: { url: 'fighters/drunkenMaster/gourd.png', anchor: { x: 82, y: 20 } },
   /** The Bride's ponytail (from her flat drawing), hung by its hair tie */
-  ponytail: { url: '/fighters/bride/ponytail.png', anchor: { x: 380, y: 66 } },
+  ponytail: { url: 'fighters/bride/ponytail.png', anchor: { x: 380, y: 66 } },
 } as const;
 export type PropPicture = keyof typeof PROP_PICTURES;
 /** Where the crane's wings join its body, in the crane picture's pixels */

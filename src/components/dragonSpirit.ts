@@ -14,10 +14,10 @@ type Ctx = CanvasRenderingContext2D;
 const K = 0.13;
 /** How solid the dragon is drawn: 40% see-through */
 const OPACITY = 0.6;
-const BODY = { url: '/fighters/dragon/spirit-body.png', mid: 154 / 3, tile: 233 };
+const BODY = { url: 'fighters/dragon/spirit-body.png', mid: 154 / 3, tile: 233 };
 /** Each end piece: where it joins the body, and the way the body leaves it there (picture pixels) */
-const HEAD = { url: '/fighters/dragon/spirit-head.png', joint: { x: 130 / 3, y: 670 / 3 }, toward: { x: 25, y: -100 } };
-const TAIL = { url: '/fighters/dragon/spirit-tail.png', joint: { x: 988 / 3, y: 84 / 3 }, toward: { x: 168, y: -36 } };
+const HEAD = { url: 'fighters/dragon/spirit-head.png', joint: { x: 130 / 3, y: 670 / 3 }, toward: { x: 25, y: -100 } };
+const TAIL = { url: 'fighters/dragon/spirit-tail.png', joint: { x: 988 / 3, y: 84 / 3 }, toward: { x: 168, y: -36 } };
 
 const images: Record<string, HTMLImageElement> = {};
 if (typeof Image !== 'undefined') {

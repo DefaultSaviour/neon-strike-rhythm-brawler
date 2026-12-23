@@ -49,7 +49,7 @@ export const UnlockTabs: React.FC<{
               <span
                 aria-label={`${count} new`}
                 className="inline-grid place-items-center font-black not-italic"
-                style={{ fontFamily: 'Outfit, sans-serif', minWidth: 'max(18px, calc(var(--u) * 3.6))', height: 'max(18px, calc(var(--u) * 3.6))', padding: '0 calc(var(--u) * 0.6)', borderRadius: 999, background: 'var(--pink)', color: '#fff', fontSize: 'max(10px, calc(var(--u) * 2.1))' }}
+                style={{ fontFamily: 'Outfit, sans-serif', minWidth: 'max(18px, calc(var(--u) * 3.6))', height: 'max(18px, calc(var(--u) * 3.6))', padding: '0 calc(var(--u) * 0.6)', borderRadius: 999, background: 'var(--pink)', color: '#fff', fontSize: 'max(11px, calc(var(--u) * 2.1))' }}
               >
                 {count > 99 ? '99+' : count}
               </span>

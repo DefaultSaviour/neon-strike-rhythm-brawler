@@ -353,7 +353,12 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  const smoke: DebrisPiece[] = [];
   for (const p of pieces) {
+    if (p.role === 'smoke') {
+      smoke.push(p);
+      continue;
+    }
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.angle);
@@ -375,7 +380,7 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
     } else if (p.body && drawKnockedOver(ctx, p, whiteHot ? p.heat : 0)) {
       // (the whole enemy)
     } else if (p.role in LOOSE_ITEMS) {
-      drawLooseBit(ctx, p, p.role as LooseItem);
+      drawLooseBit(ctx, p, p.role as keyof typeof LOOSE_ITEMS);
     } else if (p.shape === 'circle') {
       neonHead(ctx, { x: 0, y: 0 }, p.radius, { color: outline, glow });
       ctx.fillStyle = '#ffffff';
@@ -399,8 +404,31 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
 
     ctx.restore();
   }
+  drawSmoke(ctx, smoke);
 
   ctx.restore();
+}
+
+/**
+ * The puffs of smoke ninjas leave: about 70% see-through, so the next enemy is seen in them. All the puffs of a colour are
+ * one shape: drawn one by one they would add up to solid white where they overlap.
+ */
+function drawSmoke(ctx: CanvasRenderingContext2D, puffs: DebrisPiece[]) {
+  ctx.shadowBlur = 0;
+  for (const accent of new Set(puffs.map((p) => p.accent))) {
+    const cloud = puffs.filter((p) => p.accent === accent && p.alpha > 0);
+    // (shaded in the enemy's colour below, light above)
+    for (const [color, alpha, size, up] of [[accent, 0.2, 1, 0], [cloud[0]?.color ?? accent, 0.14, 0.8, 0.16]] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const { x, y, radius } of cloud) {
+        ctx.moveTo(x - radius * up + radius * size, y - radius * up);
+        ctx.arc(x - radius * up, y - radius * up, radius * size, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
 }
 
 /** An enemy knocked over in one piece, white-hot at first. False until its pictures have loaded. */
@@ -426,7 +454,7 @@ function drawKnockedOver(ctx: CanvasRenderingContext2D, p: DebrisPiece, heat: nu
 }
 
 /** What each loose item looks like, `r` its radius and `l` half its length. The outline is dark ink, drawn by `ink()`. */
-const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, l: number, color: string, ink: () => void, accent: string) => void> = {
+const LOOSE_ITEMS: Record<Exclude<LooseItem, 'smoke'>, (ctx: CanvasRenderingContext2D, r: number, l: number, color: string, ink: () => void, accent: string) => void> = {
   pearl(ctx, r, _l, _color, ink) {
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ink();
@@ -618,20 +646,10 @@ const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, 
     ctx.ellipse(l, 0, r * 0.22, r * 0.5, 0, 0, Math.PI * 2);
     ctx.stroke();
   },
-  smoke(ctx, r, _l, color, _ink, accent) {
-    // (a soft round cloud: shaded in the enemy's colour below, light above)
-    ctx.fillStyle = accent;
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(-r * 0.12, -r * 0.16, r * 0.8, 0, Math.PI * 2);
-    ctx.fill();
-  },
 };
 
 /** Something that came off a person who was knocked over */
-function drawLooseBit(ctx: CanvasRenderingContext2D, p: DebrisPiece, item: LooseItem) {
+function drawLooseBit(ctx: CanvasRenderingContext2D, p: DebrisPiece, item: keyof typeof LOOSE_ITEMS) {
   ctx.shadowBlur = 0;
   ctx.strokeStyle = '#05090f';
   ctx.lineWidth = 1.2;
@@ -1370,7 +1388,7 @@ function drawBossBar(ctx: CanvasRenderingContext2D, engine: GameEngine, width: n
   // The name: a yellow BOSS tag, then the name in the arcade font
   const nameSize = Math.max(14, 4.2 * u);
   const baseY = y - Math.max(5, 1.6 * u);
-  const tagSize = Math.max(9, 1.9 * u);
+  const tagSize = Math.max(11, 1.9 * u);
   ctx.font = `900 ${tagSize}px "Outfit", sans-serif`;
   const angry = !!boss.ragedAt;
   const tagText = angry ? 'RAGE' : 'BOSS';
@@ -1603,7 +1621,7 @@ function drawHitLists(ctx: CanvasRenderingContext2D, log: HitLogEntry[], width: 
   const now = performance.now();
   // Never smaller than this, even on a phone
   const big = Math.max(11, Math.round(area.lineH * 0.74));
-  const small = Math.max(9, Math.round(area.lineH * 0.52));
+  const small = Math.max(11, Math.round(area.lineH * 0.52));
   const gap = Math.round(area.lineH * 0.3);
   ctx.save();
   ctx.textBaseline = 'alphabetic';

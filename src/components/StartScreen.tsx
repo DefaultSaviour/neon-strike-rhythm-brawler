@@ -184,7 +184,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 
       {/* Who you're playing as, and switching */}
       <div className="absolute flex flex-col items-end" style={{ right: u(5), top: u(5), gap: u(1) }}>
-        <div className="font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ fontSize: `max(10px, ${u(2.2)})` }}>
+        <div className="font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ fontSize: `max(11px, ${u(2.2)})` }}>
           FIGHTER {unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
         </div>
         <div className="flex items-center" style={{ gap: u(1.4) }}>
@@ -262,7 +262,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 
       <div
         className="absolute arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] [@media(pointer:coarse)]:hidden"
-        style={{ left: '50%', bottom: u(4), transform: 'translateX(-50%)', fontSize: `max(10px, ${u(2.2)})` }}
+        style={{ left: '50%', bottom: u(4), transform: 'translateX(-50%)', fontSize: `max(11px, ${u(2.2)})` }}
       >
         ENTER TO PICK · ← → FIGHTER
       </div>

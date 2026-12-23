@@ -63,7 +63,7 @@ export const PauseScreen: React.FC<{
                   <div className="absolute inset-y-0 left-0" style={{ width: `${ratio * 100}%`, background: 'var(--yellow)' }} />
                 </div>
                 {duration > 0 && (
-                  <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: u(2.8), color: 'var(--muted)' }}>
+                  <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(11px, ${u(2.8)})`, color: 'var(--muted)' }}>
                     <span style={{ color: '#fff' }}>{formatSongTime(at)}</span> / {formatSongTime(duration)}
                   </span>
                 )}
@@ -72,7 +72,7 @@ export const PauseScreen: React.FC<{
           )}
 
           {/* Music volume: tap or drag (you hear it once the song resumes) */}
-          <div className="arc-in-left flex items-center font-black tracking-[0.2em]" style={{ ...delay(2), gap: u(1.4), fontSize: `max(10px, ${u(2.3)})` }}>
+          <div className="arc-in-left flex items-center font-black tracking-[0.2em]" style={{ ...delay(2), gap: u(1.4), fontSize: `max(11px, ${u(2.3)})` }}>
             <span style={{ color: 'var(--muted)' }}>MUSIC</span>
             <div className="flex-1">
               <PipMeter label="Music volume" value={volume} color="var(--pink)" onChange={onVolume} />

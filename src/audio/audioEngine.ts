@@ -4,7 +4,8 @@ import { audioStorage } from '../utils/audioStorage';
 import { BeatGrid, gridForNotes, onEighthNote } from './beatGrid';
 import { gridFit, MIN_GRID_FIT, snapToBeats, trackBeatFrames } from './beatSnap';
 import { computeHeardSongTime } from './songClock';
-import { foldIntoOctave, peakHzInBand } from './hitTone';
+import { foldIntoOctave } from './hitTone';
+import { keyAndNotes, type Peak, tonesIn } from './songKey';
 
 /** How late the kick/bass onset detector lands after the real attack (see analyzeAudioBuffer step 5b). */
 export const LOW_BAND_DETECTOR_LAG_SEC = 0.015;
@@ -180,6 +181,7 @@ function assignSpectralTiers(notes: BeatNote[], mono: Float32Array, sr: number) 
 
   const positions: Record<FrequencyBand, number[]> = { sub: [], bass: [], high: [] };
   const notePos: number[] = new Array(notes.length).fill(0.5);
+  const tones: Peak[][] = notes.map(() => []);
 
   for (let n = 0; n < notes.length; n++) {
     const note = notes[n];
@@ -204,7 +206,7 @@ function assignSpectralTiers(notes: BeatNote[], mono: Float32Array, sr: number) 
       logSum += p * Math.log2(k * binHz);
     }
     if (wSum <= 1e-12) continue;
-    note.pitchHz = peakHzInBand(re, im, binHz, lo, hi);
+    tones[n] = tonesIn(re, im, binHz);
     const centroidLog = logSum / wSum;
     const pos = (centroidLog - Math.log2(lo)) / (Math.log2(hi) - Math.log2(lo));
     notePos[n] = Math.min(1, Math.max(0, pos));
@@ -226,6 +228,9 @@ function assignSpectralTiers(notes: BeatNote[], mono: Float32Array, sr: number) 
     const p = notePos[n];
     notes[n].tier = p < t1 ? 1 : p < t2 ? 2 : 3;
   }
+
+  // The hit tones: changes nothing about the enemies
+  keyAndNotes(tones).notes.forEach((hz, n) => (notes[n].pitchHz = hz));
 }
 
 class AudioEngine {
@@ -912,38 +917,31 @@ class AudioEngine {
     if (mode === 'both' || mode === 'surge') this.playSongSurge(judgement, band);
   }
 
-  /** Short plucked note, tuned to the music at the struck beat (see hitTone.ts). */
+  /** A soft, muted note of the song's own scale: the one that sounds at the struck beat (see songKey.ts and hitTone.ts). */
   private playHitTone(judgement: TimingJudgementType, pitchHz?: number) {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
     const ctx = this.ctx;
     const time = ctx.currentTime;
     const freq = foldIntoOctave(pitchHz ?? 0);
-    const peak = judgement === 'PERFECT' ? 0.22 : judgement === 'GOOD' ? 0.16 : 0.11;
-    const decay = judgement === 'PERFECT' ? 0.28 : 0.2;
+    // Quiet and round: it sits under the music, and is felt more than heard (a bright one on every beat got on the nerves)
+    const peak = judgement === 'PERFECT' ? 0.085 : judgement === 'GOOD' ? 0.065 : 0.045;
 
+    const osc = ctx.createOscillator();
+    const muffle = ctx.createBiquadFilter();
     const env = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, time);
+    muffle.type = 'lowpass';
+    muffle.frequency.setValueAtTime(700, time);
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.exponentialRampToValueAtTime(peak, time + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+    env.gain.exponentialRampToValueAtTime(peak, time + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
+    osc.connect(muffle);
+    muffle.connect(env);
     env.connect(this.sfxGain);
-
-    // Body of the note, plus a quieter octave on top for sparkle on PERFECT.
-    const partials: Array<[OscillatorType, number, number]> = [
-      ['triangle', 1, 1],
-      ['sine', 2, judgement === 'PERFECT' ? 0.45 : 0.2],
-    ];
-    for (const [type, multiple, level] of partials) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq * multiple, time);
-      g.gain.setValueAtTime(level, time);
-      osc.connect(g);
-      g.connect(env);
-      osc.start(time);
-      osc.stop(time + decay + 0.02);
-    }
+    osc.start(time);
+    osc.stop(time + 0.22);
   }
 
   private playSongSurge(judgement: TimingJudgementType, band?: FrequencyBand) {

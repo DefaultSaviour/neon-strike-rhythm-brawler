@@ -11,7 +11,7 @@ import { carouselOffset, placeAt, releaseSteps, TAP_PX, wrapOffset } from './fig
  */
 
 export const u = (n: number) => `calc(var(--u) * ${n})`;
-export const small = `max(10px, ${u(2.3)})`;
+export const small = `max(11px, ${u(2.3)})`;
 
 /** The box each thing is drawn in (arcade units): the one in focus fills it, feet at the bottom */
 export const BOX_W = 64;
@@ -31,7 +31,7 @@ export function heardBeat(): { beat: number; since: number; period: number } {
 
 /** The title, the ad offer (always there when there's one, or why ads are off), and the tabs. */
 export const UnlockHeader: React.FC<{ title: string; onClose: () => void; offer?: AdOffer; offerNote?: string | null; tabs?: React.ReactNode }> = ({ title, onClose, offer, offerNote, tabs }) => (
-  <div className="absolute flex items-center z-30" style={{ left: u(5), right: u(4), top: u(4), gap: u(3) }}>
+  <div className="absolute flex items-center z-30" style={{ left: u(5), right: u(4), top: u(4), gap: u(2) }}>
     <div className="flex items-center shrink-0" style={{ gap: u(2) }}>
       <SlantButton onClick={onClose} aria-label="Back" className="arc-in-left" style={{ width: u(12), padding: 0 }}>
         ‹
@@ -42,7 +42,7 @@ export const UnlockHeader: React.FC<{ title: string; onClose: () => void; offer?
     </div>
     <div className="flex-1 min-w-0 flex justify-center arc-in-left" style={{ animationDelay: '0.1s' }}>
       {offer ? (
-        <AdOfferButton offer={offer} style={{ height: u(9), maxWidth: '100%', fontSize: u(3), padding: `0 ${u(3)}` }} />
+        <AdOfferButton offer={offer} style={{ height: u(9), maxWidth: '100%', fontSize: `max(13px, ${u(3)})`, padding: `0 ${u(1.7)}` }} />
       ) : (
         offerNote && (
           <span className="font-bold text-[color:var(--muted)] text-center" style={{ fontSize: small }}>
@@ -51,7 +51,7 @@ export const UnlockHeader: React.FC<{ title: string; onClose: () => void; offer?
         )
       )}
     </div>
-    <div className="shrink-0 arc-in-right" style={{ width: `min(${u(80)}, 52%)` }}>
+    <div className="shrink-0 arc-in-right" style={{ width: `min(${u(80)}, 48%)` }}>
       {tabs}
     </div>
   </div>
@@ -294,7 +294,7 @@ export const UnlockFooter: React.FC<{ earned: number; count: number }> = ({ earn
 
 /** Bottom right: the keys (hidden on touch screens). */
 export const UnlockKeys: React.FC = () => (
-  <div className="absolute arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ right: u(4), bottom: u(4), fontSize: `max(10px, ${u(2.2)})` }}>
+  <div className="absolute arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ right: u(4), bottom: u(4), fontSize: `max(11px, ${u(2.2)})` }}>
     ←→ BROWSE · ESC BACK
   </div>
 );
