@@ -16,6 +16,7 @@ import numpy as np
 import enemy_spec
 import granny_spec
 import oap_spec
+import pirate_spec
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BG = np.array([12, 10, 22], float)
@@ -641,11 +642,86 @@ def tennis():
         (WHITE, 'all', [glasses, dot(423, 289, 8)]), (BOOTS, 'all', glass), (RED, 'all', [[(499, 301), (508, 298), (521, 298), (518, 310), (508, 313)]])])
 
 
+def pirate(name, cloth, areas, body=None):
+    """A skeleton pirate in clothes of this colour. `areas`: the rest (see flat). His arms go beside the drawing, the sleeve
+    with a dark inside. `body`: the areas of whoever he shares his body with (the picture is theirs), for a whole chest."""
+    every = [(0, 0), (864, 0), (864, 1152), (0, 1152)]
+    skull = [(396, 205), (550, 195), (552, 275), (530, 300), (524, 345), (478, 348), (436, 320), (430, 286), (398, 268)]
+    bones = [(10, 338), (120, 352), (206, 358), (220, 392), (206, 412), (125, 418), (100, 456), (10, 462)], [(540, 742), (612, 742), (612, 832), (560, 832)], [(550, 836), (612, 836), (616, 950), (720, 985), (720, 1045), (530, 1040), (540, 960)]
+    eyes = dot(482, 246, 17), dot(523, 247, 12, 16)
+    between = [(136, 388), (165, 383), (200, 380), (204, 385), (165, 390), (142, 392)]
+    ready = lambda some: [(cloth, 'all', twice(every)), (IVORY, 'bone', twice(every)), (IVORY, 'unred', twice(skull, *bones)), (GAP, 'all', twice(between)), (FLAME, 'strong', twice(*eyes)), *((ramp, test, twice(*polys)) for ramp, test, polys in some)]
+    lines = [(2 * 150, 2 * 378, 2 * 172, 2 * 393), (2 * 583, 2 * 846, 2 * 598, 2 * 930)]
+    flat(name, BOOTS, [], no_red=True, warm_edge=100, ink=lines, areas=ready(areas))
+    panel(name, pirate_spec.SLEEVE_BOX, pirate_spec.ARM, hole=pirate_spec.SLEEVE_HOLE)
+    panel(name, pirate_spec.FORE_BOX, pirate_spec.ARM)
+    if body:
+        picture, some = body
+        flat(name, BOOTS, [], no_red=True, warm_edge=100, src=picture, out_name='body', areas=ready(some))
+        beside(name, 'body', oap_spec.CHEST_BOX, 1)
+
+
+# (the open coats: the ribs, the belt with its buckle, and the buttons)
+RIBS = [(IVORY, 'unred', [[(406, 280), (444, 300), (460, 326), (520, 338), (532, 480), (524, 536), (396, 536), (404, 490), (418, 400)]])]
+BELT = [(LEATHERY, 'unred', [[(328, 518), (400, 536), (440, 538), (505, 534), (548, 518), (548, 570), (505, 586), (462, 588), (398, 616), (388, 612), (400, 582), (328, 556)]]), (GOLD, 'unred', [[(438, 532), (504, 530), (504, 592), (440, 594), (440, 576), (490, 580), (492, 546), (452, 546), (452, 578), (440, 578)]])]
+PLAIN_COAT = [*RIBS, *BELT, (GOLD, 'unred', [dot(403, 390, 9), dot(400, 428, 9), dot(394, 465, 9), dot(386, 502, 9), dot(377, 594, 9)])]
+TRIMMED_COAT = [*RIBS, *BELT, (GOLD, 'unred', [dot(387, 395, 9), dot(393, 428, 9), dot(398, 464, 8), dot(543, 394, 8, 9), dot(541, 428, 7, 9), dot(536, 462, 6, 8)])]
+STRIPED_SHIRT = [(CREAM, 'unred', [[(170, 340), (300, 300), (420, 306), (480, 372), (560, 306), (600, 420), (545, 420), (545, 548), (345, 548), (340, 420), (200, 430)]]), (IVORY, 'unred', [[(398, 312), (420, 284), (440, 290), (505, 338), (488, 354), (460, 366), (430, 356), (408, 336)]]),
+                 (APRON, 'unred', [[(342, 540), (460, 556), (540, 540), (540, 572), (515, 580), (512, 618), (490, 618), (478, 584), (456, 590), (452, 638), (430, 638), (440, 584), (342, 566)]])]
+
+
+def gunner():
+    tash = [(434, 306), (452, 304), (464, 290), (480, 279), (500, 277), (522, 277), (538, 288), (548, 304), (560, 314), (546, 326), (530, 318), (516, 298), (504, 298), (490, 302), (476, 316), (456, 324), (438, 318)]
+    brows = [(456, 228), (468, 216), (482, 218), (494, 230), (507, 234), (500, 246), (486, 238), (472, 230)], [(516, 242), (528, 230), (546, 222), (548, 238), (534, 240), (520, 248)]
+    return [*TRIMMED_COAT, (WHITE, 'all', [tash]), (WHITE, 'strong', brows)]
+
+
+def captain():
+    beard = [(416, 290), (430, 278), (438, 286), (448, 306), (462, 320), (478, 332), (490, 334), (500, 324), (514, 332), (520, 308), (524, 290), (536, 300), (540, 330), (532, 360), (536, 392), (526, 408), (518, 390), (516, 412), (506, 432), (494, 408), (498, 384), (488, 354), (478, 364), (480, 400), (468, 418), (460, 398), (466, 384), (460, 354), (442, 352), (426, 330)]
+    ties = [(464, 380), (478, 380), (478, 391), (464, 391)], [(496, 392), (514, 392), (514, 404), (496, 404)], [(518, 374), (532, 374), (532, 384), (518, 384)]
+    pirate('captain', IRON_RED, [*TRIMMED_COAT, (BOOTS, 'dull', [beard]), (GOLD, 'strong', ties), (GOLD, 'strong', [dot(489, 307, 6, 9)])], body=('../gunner/detailed.jpg', gunner()))
+
+
+def cook():
+    hat = [(350, 100), (580, 100), (575, 205), (540, 216), (500, 204), (450, 212), (408, 240), (396, 232), (350, 230)]
+    pirate('cook', ROSE_IRON, [*TRIMMED_COAT, (WHITE, 'all', [hat])])
+
+
+def corsair():
+    patch = [(462, 204), (478, 206), (516, 230), (540, 228), (544, 250), (532, 266), (516, 258), (514, 238)]
+    tash = [(466, 276), (480, 274), (482, 282), (506, 276), (514, 278), (532, 280), (540, 274), (552, 280), (546, 294), (530, 294), (512, 286), (494, 294), (474, 292)]
+    pirate('corsair', ORCHID_IRON, [*PLAIN_COAT, (BOOTS, 'dull', [patch, tash]), (GOLD, 'strong', [dot(422, 284, 17, 22)])])
+
+
+def punk():
+    hair = [(350, 90), (570, 90), (570, 176), (530, 176), (510, 200), (490, 186), (462, 170), (430, 180), (406, 204), (400, 232), (402, 252), (396, 284), (350, 270)]
+    glasses = [(412, 236), (424, 234), (464, 238), (472, 226), (490, 226), (506, 238), (516, 238), (526, 228), (540, 228), (552, 246), (544, 264), (526, 266), (516, 252), (504, 250), (494, 266), (474, 266), (462, 248), (424, 244), (412, 254)]
+    pirate('punk', PINK_IRON, [*PLAIN_COAT, (LIME, 'all', [hair]), (BOOTS, 'all', [glasses]), (GOLD, 'strong', [[(396, 246), (410, 246), (418, 256), (440, 262), (434, 294), (414, 290), (400, 276)]])])
+
+
+def cabin_boy():
+    hat = [(340, 90), (560, 90), (546, 170), (528, 188), (470, 210), (398, 226), (340, 196)]
+    pirate('cabinBoy', CYAN_IRON, [*STRIPED_SHIRT, (WHITE, 'all', [hat])])
+
+
+def parrot():
+    bird = [(365, 40), (545, 40), (540, 135), (510, 170), (510, 180), (492, 180), (478, 172), (482, 184), (460, 182), (452, 170), (430, 166), (365, 166)]
+    pirate('parrot', MINT_IRON, [*STRIPED_SHIRT, (FLAME, 'strong', [dot(523, 246, 15, 20)]), (None, 'all', [bird])])
+
+
+def sailor():
+    cap = [(355, 95), (580, 95), (585, 222), (540, 224), (530, 214), (470, 216), (430, 208), (392, 230), (385, 218), (355, 216)]
+    band = [(386, 204), (420, 186), (470, 170), (520, 168), (545, 180), (545, 192), (575, 214), (560, 224), (530, 214), (480, 218), (430, 200), (390, 230)]
+    hair = [(255, 262), (340, 264), (380, 256), (386, 236), (396, 222), (430, 204), (460, 212), (452, 228), (436, 254), (416, 262), (410, 276), (390, 290), (360, 304), (255, 308)]
+    pirate('sailor', ICE_IRON, [*STRIPED_SHIRT, (WHITE, 'all', [cap]), (BOOTS, 'dull', [band]), (GOLD, 'strong', [cap]), (BLOND, 'all', [hair]), (PINK, 'redder', [[(285, 280), (330, 280), (330, 305), (285, 305)]]), (GOLD, 'strong', [dot(420, 286, 17, 22)])])
+
+
 ENEMIES = {
     'breaker': dict(metal=ROSE_IRON, arms=enemy_spec.GORILLA, knees=[[(808, 545), (846, 536), (872, 562), (868, 596), (842, 606), (810, 598), (798, 572)], [(760, 556), (796, 556), (796, 598), (760, 598)]]), 'rammer': dict(metal=AMBER_IRON), 'warlord': dict(metal=VIOLET_IRON, walls=[('sheet', (563, 270), (565, 302))]), 'ronin': dict(metal=ORCHID_IRON, behind=enemy_spec.FOX_TAIL, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES),
     'acidDancer': dict(metal=PINK_IRON, lamp=LIME, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'speeder': dict(metal=CYAN_IRON, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'wraith': dict(metal=MINT_IRON, lamp=AQUA, behind=enemy_spec.BAT_WING, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES), 'seraph': dict(metal=ICE_IRON, lamp=AQUA, behind=enemy_spec.EAGLE_WING, arms=enemy_spec.SLIM, knees=enemy_spec.SLIM_KNEES),
 }
-OTHERS = {'lion': lion, 'tinMan': tin_man, 'scarecrow': scarecrow, 'titan': titan, 'granny': granny, 'bobble': bobble, 'biker': biker, 'grandad': grandad, 'angler': angler, 'hippy': hippy, 'jogger': jogger, 'swimmer': swimmer, 'tennis': tennis}
+OTHERS = {'lion': lion, 'tinMan': tin_man, 'scarecrow': scarecrow, 'titan': titan, 'granny': granny, 'bobble': bobble, 'biker': biker, 'grandad': grandad, 'angler': angler, 'hippy': hippy, 'jogger': jogger, 'swimmer': swimmer, 'tennis': tennis,
+          'captain': captain, 'cook': cook, 'gunner': lambda: pirate('gunner', AMBER_IRON, gunner()), 'bosun': lambda: pirate('bosun', VIOLET_IRON, PLAIN_COAT), 'corsair': corsair, 'punk': punk, 'cabinBoy': cabin_boy, 'parrot': parrot, 'sailor': sailor}
 
 
 def saw_face():

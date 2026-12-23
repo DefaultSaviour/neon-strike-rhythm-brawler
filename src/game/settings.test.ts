@@ -82,12 +82,13 @@ describe('the set of enemies', () => {
     expect(enemySetInUse()).toBe('machines');
   });
 
-  it('is new until looked at, for a player from before the OAPs, but not for a new player', () => {
+  it('is new until looked at, for a player from before the sets, but not for a new player', () => {
     expect(start().unseenUnlocks().enemies).toEqual([]);
     store.neon_strike_seen_unlocks_v1 = JSON.stringify(['hero:striker']);
     const engine = start();
-    expect(engine.unseenUnlocks().enemies).toEqual(['oaps']);
+    expect(engine.unseenUnlocks().enemies).toEqual(['oaps', 'pirates']);
     engine.markUnlockSeen('enemies', 'oaps');
+    engine.markUnlockSeen('enemies', 'pirates');
     expect(start().unseenUnlocks().enemies).toEqual([]);
   });
 
