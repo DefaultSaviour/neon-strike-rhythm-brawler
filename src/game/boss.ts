@@ -70,6 +70,7 @@ export const BOSS_LOOKS: Record<BossKind, BossLook> = {
 /** The bosses' names when the enemies are another set (their looks stay: the colour and what they do are the same) */
 const BOSS_NAMES: Partial<Record<EnemySet, Partial<Record<BossKind, string>>>> = {
   oaps: { leaper: 'Gran Slam', runner: 'Turbo Nan', twins: 'Grumpy Twins' },
+  pirates: { leaper: 'Captain Rattle', runner: 'Speedy Bones', twins: 'Bosun Brothers' },
 };
 
 export function bossName(kind: BossKind): string {

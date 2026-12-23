@@ -1197,6 +1197,204 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "nearShoulderOver": 85.0
   }
  },
+ "bosun": {
+  "head": {
+   "w": 282,
+   "h": 249,
+   "a": [
+    148.67,
+    208.67
+   ],
+   "b": [
+    166.67,
+    108.67
+   ]
+  },
+  "torso": {
+   "w": 369,
+   "h": 476,
+   "a": [
+    195.67,
+    419.67
+   ],
+   "b": [
+    195.67,
+    174.67
+   ],
+   "nearShoulder": [
+    85.67,
+    115.67
+   ],
+   "farShoulder": [
+    293.67,
+    117.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    203.67,
+    74.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 282,
+   "h": 249,
+   "a": [
+    148.67,
+    208.67
+   ],
+   "b": [
+    166.67,
+    108.67
+   ]
+  },
+  "topTorso": {
+   "w": 369,
+   "h": 476,
+   "a": [
+    195.67,
+    419.67
+   ],
+   "b": [
+    195.67,
+    174.67
+   ],
+   "nearShoulder": [
+    293.67,
+    117.67
+   ],
+   "farShoulder": [
+    85.67,
+    115.67
+   ],
+   "neck": [
+    203.67,
+    74.67
+   ],
+   "nearHip": [
+    245.67,
+    411.67
+   ],
+   "farHip": [
+    145.67,
+    411.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
  "breaker": {
   "head": {
    "w": 223,
@@ -1582,6 +1780,799 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
     86.67,
     99.6
    ]
+  }
+ },
+ "cabinBoy": {
+  "head": {
+   "w": 271,
+   "h": 293,
+   "a": [
+    137.67,
+    252.67
+   ],
+   "b": [
+    155.67,
+    152.67
+   ]
+  },
+  "torso": {
+   "w": 305,
+   "h": 456,
+   "a": [
+    151.67,
+    416.67
+   ],
+   "b": [
+    151.67,
+    171.67
+   ],
+   "nearShoulder": [
+    41.67,
+    112.67
+   ],
+   "farShoulder": [
+    249.67,
+    114.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    159.67,
+    71.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0,
+   "thighOver": 46.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 271,
+   "h": 293,
+   "a": [
+    137.67,
+    252.67
+   ],
+   "b": [
+    155.67,
+    152.67
+   ]
+  },
+  "topTorso": {
+   "w": 305,
+   "h": 460,
+   "a": [
+    151.67,
+    416.67
+   ],
+   "b": [
+    151.67,
+    171.67
+   ],
+   "nearShoulder": [
+    249.67,
+    114.67
+   ],
+   "farShoulder": [
+    41.67,
+    112.67
+   ],
+   "neck": [
+    159.67,
+    71.67
+   ],
+   "nearHip": [
+    201.67,
+    408.67
+   ],
+   "farHip": [
+    101.67,
+    408.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
+ "captain": {
+  "head": {
+   "w": 411,
+   "h": 375,
+   "a": [
+    227.67,
+    246.67
+   ],
+   "b": [
+    245.67,
+    146.67
+   ]
+  },
+  "torso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    61.67,
+    121.67
+   ],
+   "farShoulder": [
+    269.67,
+    123.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 411,
+   "h": 375,
+   "a": [
+    227.67,
+    246.67
+   ],
+   "b": [
+    245.67,
+    146.67
+   ]
+  },
+  "topTorso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    269.67,
+    123.67
+   ],
+   "farShoulder": [
+    61.67,
+    121.67
+   ],
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "nearHip": [
+    221.67,
+    417.67
+   ],
+   "farHip": [
+    121.67,
+    417.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
+ "cook": {
+  "head": {
+   "w": 272,
+   "h": 300,
+   "a": [
+    123.67,
+    253.67
+   ],
+   "b": [
+    141.67,
+    153.67
+   ]
+  },
+  "torso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    61.67,
+    121.67
+   ],
+   "farShoulder": [
+    269.67,
+    123.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 272,
+   "h": 300,
+   "a": [
+    123.67,
+    253.67
+   ],
+   "b": [
+    141.67,
+    153.67
+   ]
+  },
+  "topTorso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    269.67,
+    123.67
+   ],
+   "farShoulder": [
+    61.67,
+    121.67
+   ],
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "nearHip": [
+    221.67,
+    417.67
+   ],
+   "farHip": [
+    121.67,
+    417.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
+ "corsair": {
+  "head": {
+   "w": 329,
+   "h": 281,
+   "a": [
+    151.67,
+    240.67
+   ],
+   "b": [
+    169.67,
+    140.67
+   ]
+  },
+  "torso": {
+   "w": 369,
+   "h": 478,
+   "a": [
+    195.67,
+    421.67
+   ],
+   "b": [
+    195.67,
+    176.67
+   ],
+   "nearShoulder": [
+    85.67,
+    117.67
+   ],
+   "farShoulder": [
+    293.67,
+    119.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    203.67,
+    76.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 329,
+   "h": 281,
+   "a": [
+    151.67,
+    240.67
+   ],
+   "b": [
+    169.67,
+    140.67
+   ]
+  },
+  "topTorso": {
+   "w": 369,
+   "h": 478,
+   "a": [
+    195.67,
+    421.67
+   ],
+   "b": [
+    195.67,
+    176.67
+   ],
+   "nearShoulder": [
+    293.67,
+    119.67
+   ],
+   "farShoulder": [
+    85.67,
+    117.67
+   ],
+   "neck": [
+    203.67,
+    76.67
+   ],
+   "nearHip": [
+    245.67,
+    413.67
+   ],
+   "farHip": [
+    145.67,
+    413.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
   }
  },
  "discoKing": {
@@ -2429,6 +3420,204 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    "nearShoulderOver": 85.0
   }
  },
+ "gunner": {
+  "head": {
+   "w": 227,
+   "h": 261,
+   "a": [
+    93.67,
+    223.67
+   ],
+   "b": [
+    111.67,
+    123.67
+   ]
+  },
+  "torso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    61.67,
+    121.67
+   ],
+   "farShoulder": [
+    269.67,
+    123.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 227,
+   "h": 261,
+   "a": [
+    93.67,
+    223.67
+   ],
+   "b": [
+    111.67,
+    123.67
+   ]
+  },
+  "topTorso": {
+   "w": 333,
+   "h": 469,
+   "a": [
+    171.67,
+    425.67
+   ],
+   "b": [
+    171.67,
+    180.67
+   ],
+   "nearShoulder": [
+    269.67,
+    123.67
+   ],
+   "farShoulder": [
+    61.67,
+    121.67
+   ],
+   "neck": [
+    179.67,
+    80.67
+   ],
+   "nearHip": [
+    221.67,
+    417.67
+   ],
+   "farHip": [
+    121.67,
+    417.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
  "hippy": {
   "head": {
    "w": 273,
@@ -3149,6 +4338,205 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
    ]
   }
  },
+ "parrot": {
+  "head": {
+   "w": 272,
+   "h": 353,
+   "a": [
+    138.67,
+    308.67
+   ],
+   "b": [
+    156.67,
+    208.67
+   ]
+  },
+  "torso": {
+   "w": 305,
+   "h": 456,
+   "a": [
+    151.67,
+    416.67
+   ],
+   "b": [
+    151.67,
+    171.67
+   ],
+   "nearShoulder": [
+    41.67,
+    112.67
+   ],
+   "farShoulder": [
+    249.67,
+    114.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    159.67,
+    71.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0,
+   "thighOver": 46.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 272,
+   "h": 353,
+   "a": [
+    138.67,
+    308.67
+   ],
+   "b": [
+    156.67,
+    208.67
+   ]
+  },
+  "topTorso": {
+   "w": 305,
+   "h": 460,
+   "a": [
+    151.67,
+    416.67
+   ],
+   "b": [
+    151.67,
+    171.67
+   ],
+   "nearShoulder": [
+    249.67,
+    114.67
+   ],
+   "farShoulder": [
+    41.67,
+    112.67
+   ],
+   "neck": [
+    159.67,
+    71.67
+   ],
+   "nearHip": [
+    201.67,
+    408.67
+   ],
+   "farHip": [
+    101.67,
+    408.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
+  }
+ },
  "proWrestler": {
   "head": {
    "w": 340,
@@ -3295,6 +4683,204 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
     259.67
    ],
    "rigid": true
+  }
+ },
+ "punk": {
+  "head": {
+   "w": 262,
+   "h": 303,
+   "a": [
+    118.67,
+    262.67
+   ],
+   "b": [
+    136.67,
+    162.67
+   ]
+  },
+  "torso": {
+   "w": 369,
+   "h": 474,
+   "a": [
+    195.67,
+    417.67
+   ],
+   "b": [
+    195.67,
+    172.67
+   ],
+   "nearShoulder": [
+    85.67,
+    113.67
+   ],
+   "farShoulder": [
+    293.67,
+    115.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    203.67,
+    72.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 262,
+   "h": 303,
+   "a": [
+    118.67,
+    262.67
+   ],
+   "b": [
+    136.67,
+    162.67
+   ]
+  },
+  "topTorso": {
+   "w": 369,
+   "h": 474,
+   "a": [
+    195.67,
+    417.67
+   ],
+   "b": [
+    195.67,
+    172.67
+   ],
+   "nearShoulder": [
+    293.67,
+    115.67
+   ],
+   "farShoulder": [
+    85.67,
+    113.67
+   ],
+   "neck": [
+    203.67,
+    72.67
+   ],
+   "nearHip": [
+    245.67,
+    409.67
+   ],
+   "farHip": [
+    145.67,
+    409.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
   }
  },
  "rammer": {
@@ -3750,6 +5336,205 @@ export const HERO_PARTS: Record<string, Record<HeroPartName, HeroPart> & Partial
     106.67
    ],
    "rigid": true
+  }
+ },
+ "sailor": {
+  "head": {
+   "w": 377,
+   "h": 293,
+   "a": [
+    223.67,
+    252.67
+   ],
+   "b": [
+    241.67,
+    152.67
+   ]
+  },
+  "torso": {
+   "w": 305,
+   "h": 451,
+   "a": [
+    151.67,
+    411.67
+   ],
+   "b": [
+    151.67,
+    166.67
+   ],
+   "nearShoulder": [
+    41.67,
+    107.67
+   ],
+   "farShoulder": [
+    249.67,
+    109.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "neck": [
+    159.67,
+    66.67
+   ],
+   "headUnder": true,
+   "stand": true,
+   "nearShoulderRing": 58.0,
+   "thighOver": 46.0
+  },
+  "nearUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "farUpperArm": {
+   "w": 289,
+   "h": 242,
+   "a": [
+    97.67,
+    105.67
+   ],
+   "b": [
+    227.67,
+    140.67
+   ],
+   "rigid": true
+  },
+  "nearForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "farForearm": {
+   "w": 278,
+   "h": 177,
+   "a": [
+    43.67,
+    81.67
+   ],
+   "b": [
+    178.67,
+    94.67
+   ],
+   "rigid": true
+  },
+  "nearThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "farThigh": {
+   "w": 229,
+   "h": 317,
+   "a": [
+    83.67,
+    101.67
+   ],
+   "b": [
+    144.67,
+    240.67
+   ],
+   "rigid": true,
+   "join": 47.0
+  },
+  "nearShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "farShin": {
+   "w": 257,
+   "h": 347,
+   "a": [
+    86.67,
+    70.67
+   ],
+   "b": [
+    111.67,
+    273.67
+   ],
+   "rigid": true
+  },
+  "topHead": {
+   "w": 377,
+   "h": 293,
+   "a": [
+    223.67,
+    252.67
+   ],
+   "b": [
+    241.67,
+    152.67
+   ]
+  },
+  "topTorso": {
+   "w": 305,
+   "h": 455,
+   "a": [
+    151.67,
+    411.67
+   ],
+   "b": [
+    151.67,
+    166.67
+   ],
+   "nearShoulder": [
+    249.67,
+    109.67
+   ],
+   "farShoulder": [
+    41.67,
+    107.67
+   ],
+   "neck": [
+    159.67,
+    66.67
+   ],
+   "nearHip": [
+    201.67,
+    403.67
+   ],
+   "farHip": [
+    101.67,
+    403.67
+   ],
+   "shoulderCap": false,
+   "shinUnder": true,
+   "legsUnder": true,
+   "nearShoulderOver": 73.0
   }
  },
  "sawFace": {

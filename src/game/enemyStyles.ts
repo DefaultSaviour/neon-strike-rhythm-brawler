@@ -57,6 +57,11 @@ export const ENEMY_SETS = {
     bass: { 1: 'grandad', 2: 'angler', 3: 'hippy' },
     high: { 1: 'jogger', 2: 'swimmer', 3: 'tennis' },
   },
+  pirates: {
+    sub: { 1: 'captain', 2: 'cook', 3: 'gunner' },
+    bass: { 1: 'bosun', 2: 'corsair', 3: 'punk' },
+    high: { 1: 'cabinBoy', 2: 'parrot', 3: 'sailor' },
+  },
 } satisfies Record<string, typeof ENEMY_ART>;
 export type EnemySet = keyof typeof ENEMY_SETS;
 
@@ -67,6 +72,7 @@ export const FALLS_WHOLE: ReadonlySet<string> = new Set(enemySetArt('oaps'));
 export const ENEMY_SET_LIST: ReadonlyArray<{ id: EnemySet; label: string; description: string }> = [
   { id: 'machines', label: 'Machines', description: 'Iron animals. They break into pieces.' },
   { id: 'oaps', label: 'The OAPs', description: 'Grannies and grandads with a bad temper. They fall over whole.' },
+  { id: 'pirates', label: 'Bone Pirates', description: 'A crew of cheerful skeletons. They break into bones and gold coins.' },
 ];
 export const DEFAULT_ENEMY_SET: EnemySet = 'machines';
 

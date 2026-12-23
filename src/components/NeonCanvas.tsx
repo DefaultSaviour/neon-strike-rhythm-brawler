@@ -547,6 +547,17 @@ const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, 
     ctx.arc(l * 0.7 + r * 0.25, -r * 1.05, r * 0.17, 0, Math.PI * 2);
     ctx.fill();
   },
+  coin(ctx, r, _l, _color, ink) {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+    ctx.strokeStyle = '#a86a08';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fff6c4';
+    ctx.fillRect(-r * 0.45, -r * 0.55, r * 0.3, r * 0.9);
+  },
   ball(ctx, r, _l, _color, ink) {
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ink();

@@ -80,7 +80,7 @@ def joints(spec):
     if 'joins' in spec:
         more['JOINS'] = {limb: r * K for limb, r in spec['joins'].items()}
     for name in ('top_shoulder_over', 'shoulder_ring', 'thigh_over'):
-        if name in spec:
+        if spec.get(name):
             more[name.upper()] = spec[name] * K
     if 'bag' in spec:
         more['BAG'] = (move('torso', spec['bag'][:2]), spec['bag'][2] * K)

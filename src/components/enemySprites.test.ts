@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEBRIS_GRAVITY, knockedOverPose, shatterEnemy, stepDebris } from '../game/debrisPhysics';
 import { enemyPose } from '../game/enemyMotion';
-import { type ENEMY_ART, ENEMY_SETS, FALLS_WHOLE } from '../game/enemyStyles';
+import { type ENEMY_ART, ENEMY_SETS, enemySetArt, FALLS_WHOLE } from '../game/enemyStyles';
 import { HERO_PARTS } from '../game/heroParts';
 import { enemySkeleton } from './enemySprites';
 
@@ -30,7 +30,7 @@ describe('enemies drawn from pictures', () => {
       expect(parts.topHead, who).toBeDefined();
       expect(parts.topTorso, who).toBeDefined();
       // (a machine's shoulder plate, over the top of the arm: a piece of the chest, so it shares the chest's joints)
-      if (!FALLS_WHOLE.has(who!))
+      if (enemySetArt('machines').includes(who!))
       for (const [plate, chest] of [[parts.plate, parts.torso], [parts.topPlate, parts.topTorso]] as const) {
         expect(plate, who).toBeDefined();
         const length = (p: { a: readonly number[]; b: readonly number[] }) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
@@ -92,6 +92,18 @@ describe('enemies drawn from pictures', () => {
           expect(Math.sin(body.angle + (body.body!.flip * Math.PI) / 2), says).toBeLessThan(-0.9);
           expect(body.y + body.radius, says).toBeLessThan(69);
         }
+  });
+
+  it('breaks a skeleton pirate into its bones, and gold coins fly out', () => {
+    for (const who of enemySetArt('pirates')) {
+      const pieces = shatter(who, 'robot');
+      const parts = pieces.flatMap((p) => (p.art ? [p.art.part] : []));
+      expect(parts, who).toEqual(expect.arrayContaining(['topHead', 'topTorso', 'nearUpperArm', 'nearForearm', 'nearThigh', 'nearShin']));
+      expect(pieces.filter((p) => p.role === 'coin').length, who).toBe(5);
+      expect(pieces.some((p) => p.role === 'body'), who).toBe(false);
+    }
+    // (and none out of a machine)
+    expect(shatter('titan').some((p) => p.role === 'coin')).toBe(false);
   });
 
   it('starts to fall from the pose it was hit in, and ends limp', () => {

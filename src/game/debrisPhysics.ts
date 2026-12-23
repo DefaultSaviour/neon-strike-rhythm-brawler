@@ -1,5 +1,5 @@
 import { FLOOR, type EnemyPose, type Point } from './enemyMotion';
-import { FALLS_WHOLE } from './enemyStyles';
+import { enemySetArt, FALLS_WHOLE } from './enemyStyles';
 import { LIMB_WIDTH, TORSO_WIDTH } from './bodyProportions';
 import { HERO_PARTS } from './heroParts';
 
@@ -20,8 +20,8 @@ import { HERO_PARTS } from './heroParts';
 
 export type DebrisShape = 'segment' | 'circle' | 'shard';
 export type DebrisRole = 'head' | 'torso' | 'limb' | 'weapon' | 'shard' | 'body' | LooseItem;
-/** What a person loses when knocked over (a pearl can be a mint too) */
-export type LooseItem = 'curler' | 'pearl' | 'teeth' | 'sweet' | 'wool' | 'biscuit' | 'fish' | 'flower' | 'duck' | 'ball';
+/** What an enemy that is not a machine loses when it is hit (a pearl can be a mint too) */
+export type LooseItem = 'curler' | 'pearl' | 'teeth' | 'sweet' | 'wool' | 'biscuit' | 'fish' | 'flower' | 'duck' | 'ball' | 'coin';
 
 export interface DebrisPiece {
   id: number;
@@ -512,6 +512,11 @@ export function shatterEnemy(opts: ShatterOptions, nextId: () => number): Debris
     );
     shards.push(shard);
   }
+  // (its own loose items: a pirate's gold coins)
+  for (const [item, where, count] of LOOSE_ITEMS[opts.art ?? ''] ?? []) {
+    const { half, radius, colours } = ITEM_LOOKS[item];
+    for (let i = 0; i < count; i++) make(half ? 'segment' : 'circle', item, sk[where].x + (rnd() - 0.5) * 18 * sc, sk[where].y + rnd() * 22 * sc, 0, half * sc, radius * sc, colours[i % colours.length]);
+  }
 
   // The blow lands on the enemy's chest, from the player's side, pushing the
   // enemy back (away from the centre) and up.
@@ -550,6 +555,8 @@ export function shatterEnemy(opts: ShatterOptions, nextId: () => number): Debris
     }
   }
 
+  for (const p of pieces) if (p.role in ITEM_LOOKS) throwLoose(p, away, opts.power, rnd);
+
   // Special flights. These reuse pieces the blast already made, so they add
   // nothing to draw or simulate: the explosion just looks wilder.
   //  - The head pops STRAIGHT UP, spinning, then drops back onto the belt.
@@ -565,7 +572,7 @@ export function shatterEnemy(opts: ShatterOptions, nextId: () => number): Debris
   return pieces;
 }
 
-/** What comes off each person: from the head or from the chest, and how many. The first one flies over the player's head. */
+/** What comes off each enemy: from the head or from the chest, and how many. The first one flies over the player's head. */
 const LOOSE_ITEMS: Record<string, [item: LooseItem, from: 'head' | 'chest', count: number][]> = {
   granny: [['curler', 'head', 3], ['pearl', 'chest', 6]],
   bobble: [['wool', 'chest', 4]],
@@ -576,6 +583,8 @@ const LOOSE_ITEMS: Record<string, [item: LooseItem, from: 'head' | 'chest', coun
   jogger: [['sweet', 'chest', 7]],
   swimmer: [['duck', 'chest', 3]],
   tennis: [['ball', 'chest', 4]],
+  // (the skeleton pirates, who also break into their bones)
+  ...Object.fromEntries(enemySetArt('pirates').map((who) => [who, [['coin', 'chest', 5]]])),
 };
 /** Each item's half length (0: round) and radius, and its colours, which take turns */
 const ITEM_LOOKS: Record<LooseItem, { half: number; radius: number; colours: string[] }> = {
@@ -589,6 +598,7 @@ const ITEM_LOOKS: Record<LooseItem, { half: number; radius: number; colours: str
   flower: { half: 0, radius: 3.8, colours: ['#ffffff', '#ff8ad8', '#ffd84a'] },
   duck: { half: 2.4, radius: 3.6, colours: ['#ffd52e'] },
   ball: { half: 0, radius: 3.4, colours: ['#d8f23c'] },
+  coin: { half: 0, radius: 2.9, colours: ['#ffcf30'] },
 };
 
 /** Seconds a knocked-over enemy takes to go limp */
@@ -699,11 +709,7 @@ function knockOver(opts: ShatterOptions, who: string, nextId: () => number): Deb
     }
   }
   for (let i = 0; i < 3 + opts.extraShards; i++) bits.push(make('shard', 'shard', chest.x + (rnd() - 0.5) * 18 * sc, chest.y + rnd() * 28 * sc, rnd() * Math.PI * 2, (4 + rnd() * 5) * sc, 1, i % 2 ? opts.accent : opts.color));
-  for (const p of bits) {
-    p.vx = Math.max(-MAX_LAUNCH_VX, Math.min(MAX_LAUNCH_VX, (away * (90 + rnd() * 300) + (rnd() - 0.5) * 160) * opts.power));
-    p.vy = -(260 + rnd() * 420) * Math.min(1.4, 0.8 + 0.2 * opts.power);
-    p.vAngle = (rnd() - 0.5) * 30;
-  }
+  for (const p of bits) throwLoose(p, away, opts.power, rnd);
   // (the first one goes back over the player's head, as a broken enemy's arm does)
   launchOverPlayer(bits[0], rnd);
   return [body, ...bits];
@@ -762,6 +768,13 @@ export function burstOrb(opts: BurstOptions, nextId: () => number): DebrisPiece[
     });
   }
   return pieces;
+}
+
+/** Throw a small loose item up and away from the player, each one its own way. */
+function throwLoose(p: DebrisPiece, away: number, power: number, rnd: () => number) {
+  p.vx = Math.max(-MAX_LAUNCH_VX, Math.min(MAX_LAUNCH_VX, (away * (90 + rnd() * 300) + (rnd() - 0.5) * 160) * power));
+  p.vy = -(260 + rnd() * 420) * Math.min(1.4, 0.8 + 0.2 * power);
+  p.vAngle = (rnd() - 0.5) * 30;
 }
 
 /** Fire a piece almost straight up, spinning hard. */
