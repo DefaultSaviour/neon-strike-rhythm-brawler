@@ -1,5 +1,6 @@
 import { SkeletonPose } from '../types/game';
 import { HAND_PART_NAMES, HandPartName, HERO_PARTS, HERO_PART_NAMES, HeroPart, HeroPartName, TOP_PART_NAMES, TopPartName } from '../game/heroParts';
+import { ENEMY_SETS, EnemySet, enemySetArt } from '../game/enemyStyles';
 import { Pt } from './neonBody';
 import { recolourCyan } from './propSprites';
 
@@ -60,8 +61,15 @@ function load(hero: string): Loaded | null {
   }
   return entry;
 }
-// Start loading every fighter's pictures straight away, so they are ready by the time one is picked
-for (const hero of Object.keys(HERO_PARTS)) load(hero);
+// Start loading every fighter's pictures straight away, so they are ready by the time one is picked. The enemies' wait
+// until it is known which set is played: nobody needs the pictures of a set they never pick.
+const ENEMIES = new Set((Object.keys(ENEMY_SETS) as EnemySet[]).flatMap(enemySetArt));
+for (const hero of Object.keys(HERO_PARTS)) if (!ENEMIES.has(hero)) load(hero);
+
+/** Start loading the pictures of this set of enemies */
+export function preloadEnemySet(set: EnemySet) {
+  for (const who of enemySetArt(set)) load(who);
+}
 
 /** True once every part of this fighter has loaded. */
 export function heroSpritesReady(hero: string | undefined): hero is string {
@@ -228,6 +236,35 @@ function drawLimb(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: s
   ctx.restore();
 }
 
+/**
+ * Where a limb goes on into the next one in the same cloth (`join`: a sleeve at the elbow, trousers at the knee), the round
+ * end of the upper piece draws its outline across the lower one. This draws the lower piece again over just that arc, but
+ * not over the part of the arc that is the outside of the joint: a bent knee keeps its outline.
+ */
+function drawJoin(ctx: Ctx, hero: string, upper: PartName, A: Pt, joint: Pt, lower: PartName, B: Pt, color: string, flip: number) {
+  const radius = HERO_PARTS[hero][upper]?.join;
+  if (!radius) return;
+  const wide = across(hero);
+  const along = Math.atan2(joint.y - A.y, joint.x - A.x);
+  const turn = Math.atan2(B.y - joint.y, B.x - joint.x) - along;
+  const bend = Math.atan2(Math.sin(turn), Math.cos(turn));
+  // (as wide as the lower piece is inside its own outline; the round end is only the half beyond the joint)
+  const half = Math.asin((radius - JOIN_LINE - 3) / radius);
+  const from = Math.max(bend - half, -Math.PI / 2);
+  const to = Math.min(bend + half, Math.PI / 2);
+  if (from >= to) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(joint.x, joint.y, (radius + 2) * wide, along + from, along + to);
+  ctx.arc(joint.x, joint.y, (radius - JOIN_LINE - 2) * wide, along + to, along + from, true);
+  ctx.closePath();
+  ctx.clip();
+  drawPart(ctx, hero, lower, joint, B, color, flip);
+  ctx.restore();
+}
+/** How thick the outline is in the pictures (pixels) */
+const JOIN_LINE = 5;
+
 /** A squashing limb's length for a bone this long: its drawn length at most, `squash` of it at least. */
 function squashed(hero: string, name: PartName, bone: number): number {
   const p = HERO_PARTS[hero][name]!;
@@ -298,10 +335,11 @@ export function heroDrawnPose(hero: string, pose: SkeletonPose, facing: 1 | -1, 
  */
 export function heroDrawnLeg(hero: string, pose: SkeletonPose, side: 'near' | 'far', top = false, front = false): { knee: Pt; foot: Pt } {
   let [hip, k, f] = side === 'near' ? [pose.leftHip, pose.leftKnee, pose.leftFoot] : [pose.rightHip, pose.rightKnee, pose.rightFoot];
-  // (an enemy seen from the front: each leg has its own hip on the body)
-  const own = front && HERO_PARTS[hero].topTorso?.[side === 'near' ? 'nearHip' : 'farHip'];
+  // (some enemies: each leg has its own hip on the body)
+  const body = front && HERO_PARTS[hero].topTorso ? 'topTorso' : 'torso';
+  const own = HERO_PARTS[hero][body]?.[side === 'near' ? 'nearHip' : 'farHip'];
   if (own) {
-    const at = onTorso(hero, pose, own, 1, 'topTorso');
+    const at = onTorso(hero, pose, own, 1, body);
     const [dx, dy] = [at.x - hip.x, at.y - hip.y];
     [hip, k, f] = [at, { x: k.x + dx, y: k.y + dy }, { x: f.x + dx, y: f.y + dy }];
   }
@@ -419,6 +457,59 @@ function drawShoulderOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso
   ctx.clip();
   ctx.drawImage(partIn(hero, torsoName, color), 0, 0);
   ctx.restore();
+}
+
+/** Draw the torso again, but only in this area of its own picture */
+function drawTorsoIn(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, color: string, flip: number, area: () => void) {
+  ctx.save();
+  ctx.beginPath();
+  area();
+  ctx.clip();
+  drawPart(ctx, hero, torsoName, pose.pelvis, pose.chest, color, flip);
+  ctx.restore();
+}
+
+/**
+ * The near arm's round shoulder end, over the chest, without its outline across the chest (`nearShoulderRing`): the
+ * chest is drawn again over just that arc. Beside the chest the arc stays: there it is the outside of the shoulder.
+ */
+function drawShoulderSeam(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, shoulder: Pt, elbow: Pt, color: string, flip: number) {
+  const radius = HERO_PARTS[hero][torsoName]!.nearShoulderRing;
+  if (!radius) return;
+  const wide = across(hero);
+  const back = Math.atan2(shoulder.y - elbow.y, shoulder.x - elbow.x);
+  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, () => {
+    ctx.arc(shoulder.x, shoulder.y, (radius + 2) * wide, back - Math.PI / 2, back + Math.PI / 2);
+    ctx.arc(shoulder.x, shoulder.y, (radius - JOIN_LINE - 2) * wide, back + Math.PI / 2, back - Math.PI / 2, true);
+    ctx.closePath();
+  });
+}
+
+/** The near thigh again over the seat of the trousers (`thighOver`), so no outline crosses from one to the other */
+function drawThighOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, thigh: PartName, hip: Pt, knee: Pt, color: string, flip: number) {
+  const torso = HERO_PARTS[hero][torsoName]!;
+  if (!torso.thighOver) return;
+  const w = torso.thighOver * across(hero);
+  const along = Math.atan2(knee.y - hip.y, knee.x - hip.x);
+  const far = Math.hypot(knee.x - hip.x, knee.y - hip.y) * 0.7;
+  ctx.save();
+  ctx.translate(hip.x, hip.y);
+  ctx.rotate(along);
+  ctx.beginPath();
+  ctx.arc(0, 0, w, Math.PI / 2, -Math.PI / 2);
+  ctx.lineTo(far, -w * 0.9);
+  ctx.lineTo(far, w * 0.9);
+  ctx.closePath();
+  ctx.rotate(-along);
+  ctx.translate(-hip.x, -hip.y);
+  ctx.clip();
+  drawPart(ctx, hero, thigh, hip, knee, color, flip);
+  ctx.restore();
+  // (but her handbag hangs over her leg)
+  if (!torso.bag) return;
+  const [x, y, r] = torso.bag;
+  const at = onTorso(hero, pose, [x, y], flip, torsoName);
+  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, () => ctx.arc(at.x, at.y, r * across(hero), 0, Math.PI * 2));
 }
 
 /**
@@ -550,8 +641,8 @@ export function drawHeroSpriteBody(
   /** A limb part, or its top-tier version when the fighter has one (the Stallion's jacked top form) */
   const limb = (name: HeroPartName): PartName => limbIn(hero, hide.front ? (name.replace('far', 'near') as HeroPartName) : name, top);
   const turned = (side: 'near' | 'far') => (hide.front && side === 'far' ? -flip : flip);
-  let farFist: { name: PartName; elbow: Pt; hand: Pt } | undefined;
-  let nearFist: { name: PartName; elbow: Pt; hand: Pt } | undefined;
+  let farFist: { name: PartName; elbow: Pt; hand: Pt; shoulder: Pt } | undefined;
+  let nearFist: { name: PartName; elbow: Pt; hand: Pt; shoulder: Pt } | undefined;
   const arm = (side: 'near' | 'far', shoulder: Pt, poseElbow: Pt, poseHand: Pt, under: boolean) => {
     const upper = limb(side === 'near' ? 'nearUpperArm' : 'farUpperArm');
     // (a rigid upper arm ends where it was drawn to: the forearm starts there, still pointing the pose's way)
@@ -571,13 +662,29 @@ export function drawHeroSpriteBody(
       const fist = topReady(hero, 'fistHand') ? 'fistHand' : limb('nearForearm');
       const name: PartName = withGun ?? (hold ? fist : limb(side === 'near' ? 'nearForearm' : 'farForearm'));
       drawPart(ctx, hero, name, elbow, hand, color, turned(side));
-      if (side === 'far') farFist = { name, elbow, hand };
-      else nearFist = { name, elbow, hand };
+      if (side === 'far') farFist = { name, elbow, hand, shoulder };
+      else nearFist = { name, elbow, hand, shoulder };
     };
     if (under) forearm();
     drawPart(ctx, hero, upper, shoulder, elbow, color, turned(side));
+    if (under && !grip?.[side]) drawJoin(ctx, hero, upper, shoulder, elbow, limb(side === 'near' ? 'nearForearm' : 'farForearm'), hand, color, turned(side));
     if (torso[side === 'near' ? 'nearShoulder' : 'farShoulder'] && torso.shoulderCap !== false) drawShoulderCap(ctx, hero, side === 'near' ? 'nearUpperArm' : 'farUpperArm', shoulder, pose, color, flip);
     if (!under) forearm();
+  };
+  /** A forearm again, over the head, with the elbow end of its sleeve */
+  const drawForearmOver = (f: { name: PartName; elbow: Pt; hand: Pt; shoulder: Pt }, side: 'near' | 'far') => {
+    const upper = limb(side === 'near' ? 'nearUpperArm' : 'farUpperArm');
+    const r = torso.forearmUnder ? (HERO_PARTS[hero][upper]?.join ?? 0) * across(hero) : 0;
+    drawPart(ctx, hero, f.name, f.elbow, f.hand, color, turned(side));
+    if (!r) return;
+    // (of the upper arm only the round end at the elbow: the rest stays behind the head)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(f.elbow.x, f.elbow.y, r + 0.2, 0, Math.PI * 2);
+    ctx.clip();
+    drawPart(ctx, hero, upper, f.shoulder, f.elbow, color, turned(side));
+    drawJoin(ctx, hero, upper, f.shoulder, f.elbow, f.name, f.hand, color, turned(side));
+    ctx.restore();
   };
   const torsoName = top && topReady(hero, 'topTorso') ? 'topTorso' : 'torso';
   const headName = top && topReady(hero, 'topHead') ? 'topHead' : 'head';
@@ -610,9 +717,11 @@ export function drawHeroSpriteBody(
     const thigh = limb(side === 'near' ? 'nearThigh' : 'farThigh');
     const knee = limbEnd(hero, thigh, hip, poseKnee);
     const foot = { x: poseFoot.x + knee.x - poseKnee.x, y: poseFoot.y + knee.y - poseKnee.y };
-    const shin = () => drawPart(ctx, hero, limb(side === 'near' ? 'nearShin' : 'farShin'), knee, foot, color, turned(side));
+    const shinName = limb(side === 'near' ? 'nearShin' : 'farShin');
+    const shin = () => drawPart(ctx, hero, shinName, knee, foot, color, turned(side));
     if (torso.shinUnder) shin();
     drawPart(ctx, hero, thigh, hip, knee, color, turned(side));
+    if (torso.shinUnder) drawJoin(ctx, hero, thigh, hip, knee, shinName, foot, color, turned(side));
     if (!torso.shinUnder) shin();
   };
   // Far side first, then the torso, then the near side over it, then the head
@@ -621,6 +730,7 @@ export function drawHeroSpriteBody(
   // (legsUnder: the near leg goes under the torso too, so the jacket hangs over the top of the trousers)
   if (torso.legsUnder) leg('near', pose.leftHip, pose.leftKnee, pose.leftFoot);
   drawPart(ctx, hero, torsoName, pose.pelvis, pose.chest, color, flip);
+  drawThighOver(ctx, hero, torsoName, pose, limb('nearThigh'), pose.leftHip, limbEnd(hero, limb('nearThigh'), pose.leftHip, pose.leftKnee), color, flip);
   grip?.onTorso?.();
   if (!torso.legsUnder) leg('near', pose.leftHip, pose.leftKnee, pose.leftFoot);
   const headAt = torso.neck ? onTorso(hero, pose, torso.neck, flip, torsoName) : pose.chest;
@@ -630,6 +740,7 @@ export function drawHeroSpriteBody(
   if (!hide.nearArm) {
     arm('near', nearShoulder, nearElbow, nearHand, !!torso.forearmUnder);
     drawShoulderOver(ctx, hero, torsoName, pose, color, flip);
+    drawShoulderSeam(ctx, hero, torsoName, pose, nearShoulder, nearElbow, color, flip);
     // (an enemy's shoulder plate, a piece of its torso, over the top of the arm: the arm comes out from under it)
     const plate = torsoName === 'topTorso' ? 'topPlate' : 'plate';
     if (topReady(hero, plate)) drawPart(ctx, hero, plate, pose.pelvis, pose.chest, color, flip);
@@ -678,6 +789,8 @@ export function drawHeroSpriteBody(
   // The head rides on the neck (so it meets the collar), leaning toward the head joint
   // (a torso with a 'neck' point: the head is joined on there, and turns about it as the pose's head does about its chest)
   if (!torso.headUnder) drawPart(ctx, hero, headName, headAt, headTo, color, flip, true);
+  // (someone who faces you: the shoulders are behind the head, but a hand that crosses the face is in front of it)
+  if (hide.front && torso.nearShoulderOver) for (const f of [farFist, nearFist]) if (f && f.hand.y < headAt.y) drawForearmOver(f, f === farFist ? 'far' : 'near');
   ctx.restore();
 }
 

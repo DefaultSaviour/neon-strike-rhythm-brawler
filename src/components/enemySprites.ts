@@ -1,6 +1,6 @@
 import type { EnemyTier, FrequencyBand, SkeletonPose } from '../types/game';
 import { FLOOR, type EnemyPose } from '../game/enemyMotion';
-import { ENEMY_ART } from '../game/enemyStyles';
+import { enemyArtName } from '../game/enemyStyles';
 import { drawHeroPieceAt, drawHeroSpriteBody, heroPieceReady, heroDrawnArm, heroDrawnArmFrom, heroDrawnLeg, heroHeadMiddle, heroSpritesReady, heroStanding, heroTorsoPoint, SILHOUETTE } from './heroSprites';
 import { HERO_PARTS } from '../game/heroParts';
 
@@ -123,7 +123,7 @@ function drawnPose(art: string, pose: EnemyPose, inverted: boolean): SkeletonPos
  * handstand, drawn the right way up and then turned over. Undefined without pictures, or until they load.
  */
 export function enemyJoints(pose: EnemyPose, band: FrequencyBand, tier: EnemyTier, inverted: boolean) {
-  const art = ENEMY_ART[band][tier];
+  const art = enemyArtName(band, tier);
   if (!art || !heroSpritesReady(art)) return undefined;
   const p = drawnPose(art, pose, inverted);
   const near = { ...heroDrawnArmFrom(art, p.leftShoulder, p.leftElbow, p.leftHand), ...heroDrawnLeg(art, p, 'near', false, pose.facingCamera) };
@@ -148,7 +148,7 @@ export function enemyJoints(pose: EnemyPose, band: FrequencyBand, tier: EnemyTie
  * crown). False when the enemy is not drawn from pictures.
  */
 export function onEnemyHead(ctx: Ctx, pose: EnemyPose, band: FrequencyBand, tier: EnemyTier, draw: () => void): boolean {
-  const art = ENEMY_ART[band][tier];
+  const art = enemyArtName(band, tier);
   if (!art || !heroSpritesReady(art) || pose.upsideDown) return false;
   const drawn = drawnPose(art, pose, false);
   const name = pose.facingCamera && HERO_PARTS[art].topTorso ? 'topTorso' : 'torso';
@@ -197,11 +197,56 @@ function drawBehind(g: Ctx, art: string, pose: SkeletonPose, front: boolean, bea
 }
 
 /** From where the neck joins to the top of the head, in the enemy's own units */
-const HEAD_TOP: Record<string, number> = { titan: 18 };
+const HEAD_TOP: Record<string, number> = { titan: 18, granny: 20, grandad: 20, jogger: 20 };
+
+/** A knocked-over enemy, the right way up and facing right (the caller turns it). False until its pictures have loaded. */
+export function drawWholeEnemy(ctx: Ctx, art: string, pose: EnemyPose, color: string): boolean {
+  if (!heroSpritesReady(art)) return false;
+  const drawn = drawnPose(art, pose, false);
+  const draw = (g: Ctx) => drawHeroSpriteBody(g, art, drawn, color, 1, { front: pose.facingCamera }, pose.facingCamera);
+  ctx.save();
+  if (ctx.globalAlpha < 0.99) seeThrough(ctx, draw);
+  else draw(ctx);
+  ctx.restore();
+  return true;
+}
+
+/** Limp enemies already drawn: one picture for each enemy, colour, view and size on the screen */
+const limpPictures = new Map<string, HTMLCanvasElement>();
+/** Half the size of such a picture, in the enemy's own units (a limp body is long and thin) */
+const LIMP_BOX = { x: 64, y: 118 };
+
+/**
+ * An enemy that has gone limp, `middle` the middle of its body. It no longer moves, so it is drawn only once, and then
+ * that picture is used again: many bodies can lie on the belts at once.
+ */
+export function drawLimpEnemy(ctx: Ctx, art: string, pose: EnemyPose, middle: { x: number; y: number }, color: string): boolean {
+  if (!heroSpritesReady(art)) return false;
+  const m = ctx.getTransform();
+  // (its size on the screen, in steps: a little too big rather than blurred)
+  const size = Math.max(0.25, Math.ceil(Math.hypot(m.a, m.b) * 4) / 4);
+  const key = [art, color, !!pose.facingCamera, size].join();
+  let picture = limpPictures.get(key);
+  if (!picture) {
+    picture = document.createElement('canvas');
+    picture.width = Math.ceil(LIMP_BOX.x * 2 * size);
+    picture.height = Math.ceil(LIMP_BOX.y * 2 * size);
+    const g = picture.getContext('2d');
+    if (!g) return drawWholeEnemy(ctx, art, pose, color);
+    g.scale(size, size);
+    g.translate(LIMP_BOX.x - middle.x, LIMP_BOX.y - middle.y);
+    drawWholeEnemy(g, art, pose, color);
+    // (a window that keeps changing size would fill the memory)
+    if (limpPictures.size > 60) limpPictures.clear();
+    limpPictures.set(key, picture);
+  }
+  ctx.drawImage(picture, middle.x - LIMP_BOX.x, middle.y - LIMP_BOX.y, LIMP_BOX.x * 2, LIMP_BOX.y * 2);
+  return true;
+}
 
 /** Draws this enemy (facing right) from its pictures. False when it has none, or they have not loaded yet. */
 export function drawEnemySprite(ctx: Ctx, pose: EnemyPose, band: FrequencyBand, tier: EnemyTier, color: string, flash: boolean, inverted: boolean, beat: number): boolean {
-  const art = ENEMY_ART[band][tier];
+  const art = enemyArtName(band, tier);
   if (!art || !heroSpritesReady(art)) return false;
   const drawn = drawnPose(art, pose, inverted);
   // (an angry boss asks for a much stronger glow than any enemy: it goes round the whole figure at once)

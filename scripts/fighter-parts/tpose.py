@@ -76,6 +76,16 @@ def joints(spec):
     near, far = (move('torso', q) for q in spec['shoulders'])
     J.update(nearShoulder=near, farShoulder=far)
     more = {'HEAD_POINTS': {k: move('head', q) for k, q in spec['head_points'].items()}} if 'head_points' in spec else {}
+    # (all in the drawing's own pixels, like the rest of the spec: see cut_parts.py)
+    if 'joins' in spec:
+        more['JOINS'] = {limb: r * K for limb, r in spec['joins'].items()}
+    for name in ('top_shoulder_over', 'shoulder_ring', 'thigh_over'):
+        if name in spec:
+            more[name.upper()] = spec[name] * K
+    if 'bag' in spec:
+        more['BAG'] = (move('torso', spec['bag'][:2]), spec['bag'][2] * K)
+    if spec.get('top_head_over'):
+        more['TOP_HEAD_OVER'] = True
     if TOP:
         more.update(TOP=TOP, TOP_SAME_FLAGS=True)
     return dict(**more, BG=(12, 10, 22), NO_SHOULDER_CAP=True, FOREARM_UNDER=True, CAPSULE_LEGS=True, LEGS_UNDER=True, STAND=True, HEAD_UNDER=True, SOLID_MASK=True,

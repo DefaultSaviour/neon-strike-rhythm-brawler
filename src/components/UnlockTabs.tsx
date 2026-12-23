@@ -1,11 +1,12 @@
 import React from 'react';
 
-/** The three things players unlock, as tabs of one Unlocks screen. */
-export type UnlockTab = 'heroes' | 'stances' | 'backdrops';
+/** What players unlock and choose, as tabs of one Unlocks screen. */
+export type UnlockTab = 'heroes' | 'stances' | 'enemies' | 'backdrops';
 
 const TABS: Array<{ id: UnlockTab; label: string }> = [
   { id: 'heroes', label: 'Fighters' },
   { id: 'stances', label: 'Stances' },
+  { id: 'enemies', label: 'Enemies' },
   { id: 'backdrops', label: 'Backdrops' },
 ];
 
@@ -24,11 +25,11 @@ export const UnlockTabs: React.FC<{
 }> = ({ tab, onTab, counts }) => {
   const index = Math.max(0, TABS.findIndex((t) => t.id === tab));
   return (
-    <div role="tablist" aria-label="Unlocks" className="relative grid grid-cols-3" style={{ height: 'calc(var(--u) * 9)', minHeight: 44, background: '#0b0b14', clipPath: SLANT }}>
+    <div role="tablist" aria-label="Unlocks" className="relative grid" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, height: 'calc(var(--u) * 9)', minHeight: 44, background: '#0b0b14', clipPath: SLANT }}>
       <span
         aria-hidden="true"
         className="absolute top-0 bottom-0"
-        style={{ left: `${(index * 100) / 3}%`, width: `${100 / 3}%`, background: 'var(--yellow)', clipPath: SLANT, transition: 'left 0.18s cubic-bezier(0.2, 0.9, 0.2, 1)' }}
+        style={{ left: `${(index * 100) / TABS.length}%`, width: `${100 / TABS.length}%`, background: 'var(--yellow)', clipPath: SLANT, transition: 'left 0.18s cubic-bezier(0.2, 0.9, 0.2, 1)' }}
       />
       {TABS.map((t, i) => {
         const count = counts?.[t.id] ?? 0;
@@ -40,7 +41,7 @@ export const UnlockTabs: React.FC<{
             aria-selected={i === index}
             onClick={() => onTab(t.id)}
             className="relative flex items-center justify-center arc-display whitespace-nowrap cursor-pointer"
-            style={{ gap: 'calc(var(--u) * 0.8)', fontSize: 'calc(var(--u) * 3.4)', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 1.2)' }}
+            style={{ gap: 'calc(var(--u) * 0.5)', fontSize: 'calc(var(--u) * 3)', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.4)' }}
           >
             {t.label}
             {/* New unlocks not yet seen, as a pink chip beside the label (a corner bubble would be cut off by the slant) */}

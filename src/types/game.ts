@@ -3,6 +3,7 @@
  */
 
 import type { EnemyMotionStyle, EnemyPose } from '../game/enemyMotion';
+import type { EnemySet } from '../game/enemyStyles';
 import type { HeroId } from '../game/heroes';
 
 export type Lane = 'left' | 'right';
@@ -231,6 +232,8 @@ export interface AudioSettings {
   oneButtonMode: boolean;
   /** How enemies move while riding the conveyor */
   enemyMotion: EnemyMotionStyle;
+  /** Which enemies you fight (see ENEMY_SETS in game/enemyStyles.ts); missing means the machines */
+  enemySet?: EnemySet;
   /** Which hero you play (see game/heroes.ts) */
   hero: HeroId;
   /** The chosen backdrop pieces, one per layer (see game/backdrops); missing means the free piece */

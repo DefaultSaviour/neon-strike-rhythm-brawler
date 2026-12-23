@@ -1,4 +1,5 @@
-import type { EnemyPose, Point } from './enemyMotion';
+import { FLOOR, type EnemyPose, type Point } from './enemyMotion';
+import { FALLS_WHOLE } from './enemyStyles';
 import { LIMB_WIDTH, TORSO_WIDTH } from './bodyProportions';
 import { HERO_PARTS } from './heroParts';
 
@@ -18,7 +19,9 @@ import { HERO_PARTS } from './heroParts';
  */
 
 export type DebrisShape = 'segment' | 'circle' | 'shard';
-export type DebrisRole = 'head' | 'torso' | 'limb' | 'weapon' | 'shard';
+export type DebrisRole = 'head' | 'torso' | 'limb' | 'weapon' | 'shard' | 'body' | LooseItem;
+/** What a person loses when knocked over (a pearl can be a mint too) */
+export type LooseItem = 'curler' | 'pearl' | 'teeth' | 'sweet' | 'wool' | 'biscuit' | 'fish' | 'flower' | 'duck' | 'ball';
 
 export interface DebrisPiece {
   id: number;
@@ -53,6 +56,19 @@ export interface DebrisPiece {
   rodeBelt?: boolean;
   /** The struck enemy's own drawn piece, in place of a plain stick (see ENEMY_ART) */
   art?: DebrisArt;
+  /** A whole enemy, knocked over in one piece (role 'body') */
+  body?: DebrisBody;
+}
+
+/** An enemy that is not broken: its bone runs up its body, through `middle` */
+export interface DebrisBody {
+  who: string;
+  /** How it stood when it was hit (the right way up), and how it lies once it has gone limp */
+  from: EnemyPose;
+  limp: EnemyPose;
+  middle: Point;
+  scale: number;
+  flip: 1 | -1;
 }
 
 export interface DebrisArt {
@@ -365,6 +381,7 @@ export interface ShatterOptions {
  * of impact fly fastest; long limbs hit off-centre start spinning.
  */
 export function shatterEnemy(opts: ShatterOptions, nextId: () => number): DebrisPiece[] {
+  if (opts.art && FALLS_WHOLE.has(opts.art)) return knockOver(opts, opts.art, nextId);
   const rnd = opts.random ?? Math.random;
   // Convert the pose into world space: mirror for facing, scale around the feet.
   const toWorld = (pt: Point): Point => ({ x: pt.x * opts.facing * opts.scale, y: 68 - (68 - pt.y) * opts.scale });
@@ -546,6 +563,150 @@ export function shatterEnemy(opts: ShatterOptions, nextId: () => number): Debris
   for (const q of over) if (q) launchOverPlayer(q, rnd);
 
   return pieces;
+}
+
+/** What comes off each person: from the head or from the chest, and how many. The first one flies over the player's head. */
+const LOOSE_ITEMS: Record<string, [item: LooseItem, from: 'head' | 'chest', count: number][]> = {
+  granny: [['curler', 'head', 3], ['pearl', 'chest', 6]],
+  bobble: [['wool', 'chest', 4]],
+  biker: [['biscuit', 'chest', 6]],
+  grandad: [['teeth', 'head', 1], ['pearl', 'chest', 5]],
+  angler: [['fish', 'chest', 4]],
+  hippy: [['flower', 'head', 7]],
+  jogger: [['sweet', 'chest', 7]],
+  swimmer: [['duck', 'chest', 3]],
+  tennis: [['ball', 'chest', 4]],
+};
+/** Each item's half length (0: round) and radius, and its colours, which take turns */
+const ITEM_LOOKS: Record<LooseItem, { half: number; radius: number; colours: string[] }> = {
+  curler: { half: 3.6, radius: 2.8, colours: ['#f06ab4'] },
+  pearl: { half: 0, radius: 2.1, colours: ['#ffecdc'] },
+  teeth: { half: 3.6, radius: 3.4, colours: ['#f06ab4'] },
+  sweet: { half: 2.6, radius: 2.4, colours: ['#ff4f7a', '#ffd02e', '#5cf08a', '#c07bff'] },
+  wool: { half: 0, radius: 4.6, colours: ['#ff5f86', '#f0e2bc', '#5cd6e6'] },
+  biscuit: { half: 0, radius: 3.6, colours: ['#d99a52'] },
+  fish: { half: 4.6, radius: 3, colours: ['#7fd4ea', '#ffb14a'] },
+  flower: { half: 0, radius: 3.8, colours: ['#ffffff', '#ff8ad8', '#ffd84a'] },
+  duck: { half: 2.4, radius: 3.6, colours: ['#ffd52e'] },
+  ball: { half: 0, radius: 3.4, colours: ['#d8f23c'] },
+};
+
+/** Seconds a knocked-over enemy takes to go limp */
+export const LIMP_TIME = 0.3;
+
+/** The joints of a pose, each one changed by `f` */
+function mapJoints(pose: EnemyPose, f: (p: Point, joint: keyof EnemyPose) => Point): EnemyPose {
+  return Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, typeof v === 'object' ? f(v as Point, k as keyof EnemyPose) : v])) as unknown as EnemyPose;
+}
+
+/** Out cold: stretched out along the body, arms thrown up past the head. `x`: where the body's line is. */
+function limpPose(pose: EnemyPose, x: number): EnemyPose {
+  const at = (dx: number, dy: number): Point => ({ x: x + dx, y: FLOOR + dy });
+  const wide = pose.facingCamera;
+  return {
+    ...pose,
+    upsideDown: false,
+    stomp: 0,
+    pelvis: at(0, -62),
+    chest: at(0, -92),
+    head: at(wide ? 0 : -3, -108),
+    frontShoulder: at(wide ? 8 : 2, -92),
+    backShoulder: at(wide ? -8 : -2, -92),
+    frontElbow: at(wide ? 19 : 17, -110),
+    frontHand: at(wide ? 17 : 24, -130),
+    backElbow: at(wide ? -19 : 12, -112),
+    backHand: at(wide ? -17 : 14, -133),
+    frontKnee: at(wide ? 9 : 10, -32),
+    frontFoot: at(wide ? 12 : 7, 0),
+    backKnee: at(wide ? -9 : 1, -31),
+    backFoot: at(wide ? -12 : 0, 0),
+  };
+}
+
+/** The pose of a knocked-over enemy this long after the hit */
+export function knockedOverPose(body: DebrisBody, life: number): EnemyPose {
+  const t = Math.min(1, life / LIMP_TIME);
+  const ease = t * (2 - t);
+  return mapJoints(body.from, (p, joint) => {
+    const to = body.limp[joint] as Point;
+    return { x: p.x + (to.x - p.x) * ease, y: p.y + (to.y - p.y) * ease };
+  });
+}
+
+/**
+ * Knock an enemy over in one piece: it is thrown back off its feet and lands flat on its back. Only a few
+ * loose items (LOOSE_ITEMS) and sparks come off. The harder the hit, the further it flies and the more comes off.
+ */
+function knockOver(opts: ShatterOptions, who: string, nextId: () => number): DebrisPiece[] {
+  const rnd = opts.random ?? Math.random;
+  const sc = opts.scale;
+  const away = -opts.facing;
+  const maxLife = opts.maxLife ?? 3;
+  // (a handstand: the same body the right way up, turned over)
+  const over = opts.pose.upsideDown === true;
+  const from = over ? { ...mapJoints(opts.pose, (p) => ({ x: p.x, y: -p.y })), upsideDown: false } : opts.pose;
+  const flip = (opts.facing < 0 ? -1 : 1) * (over ? -1 : 1) as 1 | -1;
+  const top = Math.min(from.head.y - 14, from.pelvis.y - 40);
+  const bottom = Math.max(from.frontFoot.y, from.backFoot.y);
+  const middle = { x: from.pelvis.x, y: (top + bottom) / 2 };
+  const radius = 18 * sc;
+  const halfLength = Math.max(20 * sc, ((bottom - top) / 2) * sc - radius);
+
+  const make = (shape: DebrisShape, role: DebrisRole, x: number, y: number, angle: number, half: number, r: number, color: string): DebrisPiece => ({
+    id: nextId(),
+    shape,
+    role,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    angle,
+    vAngle: 0,
+    halfLength: half,
+    radius: r,
+    ...massProperties(shape, half, r),
+    color,
+    accent: opts.accent,
+    heat: 1,
+    life: 0,
+    maxLife: maxLife + rnd(),
+    alpha: 1,
+    inPit: false,
+  });
+  const world = (p: Point): Point => ({ x: opts.x + p.x * (over ? -1 : 1) * flip * sc, y: FLOOR - (FLOOR - p.y * (over ? -1 : 1)) * sc });
+
+  const centre = world(middle);
+  const body = make('segment', 'body', centre.x, centre.y, over ? Math.PI / 2 : -Math.PI / 2, halfLength, radius, opts.color);
+  body.body = { who, from, limp: limpPose(from, middle.x), middle, scale: sc, flip };
+  // (the bigger, the heavier: a boss lands in view)
+  body.vx = (away * Math.min(480, (250 + rnd() * 110) * opts.power)) / (sc * sc * sc);
+  body.vy = -(420 + rnd() * 110) * Math.min(1.4, 0.8 + 0.2 * opts.power);
+  // It turns just far enough to land flat on its back: a quarter turn, or a somersault as well after a hard hit
+  const drop = Math.max(0, FLOOR - radius - body.y);
+  const air = (-body.vy + Math.sqrt(body.vy * body.vy + 2 * DEBRIS_GRAVITY * drop)) / DEBRIS_GRAVITY;
+  const turn = Math.PI / 2 + (opts.power > 1.6 ? Math.PI * 2 : 0);
+  body.vAngle = (away * turn * SPIN_DRAG) / (1 - Math.exp(-SPIN_DRAG * air));
+
+  const at = { head: world(from.head), chest: world(from.chest) };
+  const chest = at.chest;
+  const bits: DebrisPiece[] = [];
+  for (const [item, where, count] of LOOSE_ITEMS[who] ?? []) {
+    for (let i = 0; i < count; i++) {
+      const x = at[where].x + (rnd() - 0.5) * 16 * sc;
+      const y = at[where].y + (rnd() - 0.5) * 10 * sc;
+      const { half, radius: r, colours } = ITEM_LOOKS[item];
+      bits.push(make(half ? 'segment' : 'circle', item, x, y, rnd() * Math.PI, half * sc, r * sc, colours[i % colours.length]));
+    }
+  }
+  for (let i = 0; i < 3 + opts.extraShards; i++) bits.push(make('shard', 'shard', chest.x + (rnd() - 0.5) * 18 * sc, chest.y + rnd() * 28 * sc, rnd() * Math.PI * 2, (4 + rnd() * 5) * sc, 1, i % 2 ? opts.accent : opts.color));
+  for (const p of bits) {
+    p.vx = Math.max(-MAX_LAUNCH_VX, Math.min(MAX_LAUNCH_VX, (away * (90 + rnd() * 300) + (rnd() - 0.5) * 160) * opts.power));
+    p.vy = -(260 + rnd() * 420) * Math.min(1.4, 0.8 + 0.2 * opts.power);
+    p.vAngle = (rnd() - 0.5) * 30;
+  }
+  // (the first one goes back over the player's head, as a broken enemy's arm does)
+  launchOverPlayer(bits[0], rnd);
+  return [body, ...bits];
 }
 
 export interface BurstOptions {

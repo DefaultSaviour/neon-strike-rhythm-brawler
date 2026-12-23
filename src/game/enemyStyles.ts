@@ -46,6 +46,73 @@ export const ENEMY_ART: Record<FrequencyBand, Partial<Record<EnemyTier, string>>
   high: { 1: 'speeder', 2: 'wraith', 3: 'seraph' },
 };
 
+/**
+ * The sets of enemies. A set changes only how they look: the colours, sizes and names stay, because they show which sound
+ * an enemy is. An enemy that a set has no drawing of is the machine.
+ */
+export const ENEMY_SETS = {
+  machines: ENEMY_ART,
+  oaps: {
+    sub: { 1: 'granny', 2: 'bobble', 3: 'biker' },
+    bass: { 1: 'grandad', 2: 'angler', 3: 'hippy' },
+    high: { 1: 'jogger', 2: 'swimmer', 3: 'tennis' },
+  },
+} satisfies Record<string, typeof ENEMY_ART>;
+export type EnemySet = keyof typeof ENEMY_SETS;
+
+/** Enemies drawn as people, not machines: a hit knocks them over whole, never into pieces (see knockOver in debrisPhysics.ts) */
+export const FALLS_WHOLE: ReadonlySet<string> = new Set(enemySetArt('oaps'));
+
+/** What the player reads about each set, in the order the Enemies tab shows them. */
+export const ENEMY_SET_LIST: ReadonlyArray<{ id: EnemySet; label: string; description: string }> = [
+  { id: 'machines', label: 'Machines', description: 'Iron animals. They break into pieces.' },
+  { id: 'oaps', label: 'The OAPs', description: 'Grannies and grandads with a bad temper. They fall over whole.' },
+];
+export const DEFAULT_ENEMY_SET: EnemySet = 'machines';
+
+export function isEnemySet(value: unknown): value is EnemySet {
+  return typeof value === 'string' && Object.hasOwn(ENEMY_SETS, value);
+}
+
+/** Dev builds only: ?enemies=oaps starts with that set, whatever is saved */
+export function enemySetFromAddress(): EnemySet | null {
+  const asked = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('enemies') : null;
+  return isEnemySet(asked) ? asked : null;
+}
+let enemySet: EnemySet = DEFAULT_ENEMY_SET;
+
+/** Play with this set from now on (it is saved with the settings: see gameEngine.ts) */
+export function setEnemySet(set: EnemySet) {
+  enemySet = set;
+}
+
+/** The set being played */
+export function enemySetInUse(): EnemySet {
+  return enemySet;
+}
+
+/** Draw something with another set's enemies (the Enemies tab shows sets that are not in use) */
+export function withEnemySet(set: EnemySet, draw: () => void) {
+  const was = enemySet;
+  enemySet = set;
+  try {
+    draw();
+  } finally {
+    enemySet = was;
+  }
+}
+
+/** The names of the pieces of every enemy in a set */
+export function enemySetArt(set: EnemySet): string[] {
+  return Object.values(ENEMY_SETS[set]).flatMap((tiers) => Object.values(tiers));
+}
+
+/** The name of this enemy's pieces in the set being played */
+export function enemyArtName(band: FrequencyBand, tier: EnemyTier): string | undefined {
+  const set: typeof ENEMY_ART = ENEMY_SETS[enemySet];
+  return set[band][tier] ?? ENEMY_ART[band][tier];
+}
+
 export const BAND_LABELS: Record<FrequencyBand, string> = {
   sub: 'Kick / Sub',
   bass: 'Bassline',
