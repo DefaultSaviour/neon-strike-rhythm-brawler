@@ -5,7 +5,7 @@ import { getOrientedPose, lerpPose, orientEffectOnly } from '../../game/animatio
 import { comboDuration, comboFrame } from '../../game/combo';
 import { enemyPoseFor } from '../../game/customAnimation';
 import { getActiveAnimations } from '../../game/animationLibrary';
-import { ENEMY_ART, getEnemyStyle } from '../../game/enemyStyles';
+import { enemyArtName, getEnemyStyle } from '../../game/enemyStyles';
 import type { EnemyMotionStyle } from '../../game/enemyMotion';
 import type { BeatNote, SkeletonPose, Track } from '../../types/game';
 import { drawFighter } from '../fighterArt';
@@ -210,7 +210,7 @@ export const TitleFight: React.FC<{
                 color: style.color,
                 accent: style.accent,
                 limbScale: style.limbScale,
-                art: ENEMY_ART[band][tier],
+                art: enemyArtName(band, tier),
                 hasBlade: band !== 'sub',
                 // As hard as a PERFECT, and harder as the combo builds, like in the game
                 power: 1.35 * comboBlastPower(combo),

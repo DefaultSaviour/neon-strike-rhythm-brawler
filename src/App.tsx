@@ -14,10 +14,13 @@ import { StartChoice, StartScreen } from './components/StartScreen';
 import { UnlocksScreen } from './components/UnlocksScreen';
 import { OptionsScreen } from './components/OptionsScreen';
 import { StancesScreen } from './components/StancesScreen';
+import { EnemiesScreen } from './components/EnemiesScreen';
+import { preloadEnemySet } from './components/heroSprites';
+import { enemySetInUse } from './game/enemyStyles';
 import { RecordsScreen } from './components/RecordsScreen';
 import { BackdropScreen } from './components/BackdropScreen';
 import { UnlockTab, UnlockTabs } from './components/UnlockTabs';
-import type { UnlockKind } from './game/seenUnlocks';
+import type { SeenKind } from './game/seenUnlocks';
 import { bestSongScore, songRecords } from './game/records';
 import {
   followMuteSetting,
@@ -34,7 +37,7 @@ import {
   progressStore,
 } from './platform/crazyGames';
 import { markFirstSongDone, needsFirstSong } from './game/firstSong';
-import { BOSS_LOOKS } from './game/boss';
+import { bossName } from './game/boss';
 import { midgameAdDue } from './game/adPacing';
 import { ENEMY_MOTION_STYLES, EnemyMotionStyle } from './game/enemyMotion';
 import { HeroId } from './game/heroes';
@@ -125,6 +128,10 @@ export default function App() {
       (window as unknown as { __neonEngine?: GameEngine }).__neonEngine = engine;
     }
   }, [engine]);
+
+  // The pictures of the enemies you play with (the other sets load when their tab shows them)
+  const enemySet = enemySetInUse();
+  useEffect(() => preloadEnemySet(enemySet), [enemySet]);
 
   const refreshHighScores = useCallback(() => {
     setHighScores(engine.getAllHighScores());
@@ -390,7 +397,7 @@ export default function App() {
       if (choice === 'unlocks') {
         // Open on the tab with something new to see, if any
         const fresh = engine.unseenUnlocks();
-        setUnlockTab(fresh.hero.length ? 'heroes' : fresh.stance.length ? 'stances' : fresh.backdrop.length ? 'backdrops' : 'heroes');
+        setUnlockTab(fresh.hero.length ? 'heroes' : fresh.stance.length ? 'stances' : fresh.enemies.length ? 'enemies' : fresh.backdrop.length ? 'backdrops' : 'heroes');
       }
       setMenuScreen(choice);
     }
@@ -399,7 +406,7 @@ export default function App() {
 
   // New unlocks not yet tapped on: badges on the Unlocks button and its tabs
   const [, setSeenTick] = useState(0);
-  const markSeen = useCallback((kind: UnlockKind, id: string) => {
+  const markSeen = useCallback((kind: SeenKind, id: string) => {
     if (engine.markUnlockSeen(kind, id)) setSeenTick((n) => n + 1);
   }, [engine]);
 
@@ -434,7 +441,7 @@ export default function App() {
     <UnlockTabs
       tab={unlockTab}
       onTab={setUnlockTab}
-      counts={{ heroes: unseen.hero.length, stances: unseen.stance.length, backdrops: unseen.backdrop.length }}
+      counts={{ heroes: unseen.hero.length, stances: unseen.stance.length, enemies: unseen.enemies.length, backdrops: unseen.backdrop.length }}
     />
   );
 
@@ -577,7 +584,7 @@ export default function App() {
           }}
           stance={engine.enemyMotion}
           songCount={PRELOADED_TRACKS.length + customTracks.length}
-          newUnlocks={unseen.hero.length + unseen.stance.length + unseen.backdrop.length}
+          newUnlocks={unseen.hero.length + unseen.stance.length + unseen.enemies.length + unseen.backdrop.length}
           oneButtonMode={audioSettings.oneButtonMode}
           onToggleOneButtonMode={handleToggleOneButtonMode}
           notice={menuNotice}
@@ -597,6 +604,18 @@ export default function App() {
           adBusy={adBusy}
           adsOffNote={adsOffNote}
           notice={menuNotice}
+          onClose={closeMenuScreen}
+        />
+      )}
+
+      {menuScreen === 'unlocks' && unlockTab === 'enemies' && (
+        <EnemiesScreen
+          tabs={unlockTabs}
+          selected={enemySetInUse()}
+          stance={engine.enemyMotion}
+          isNew={(id) => unseen.enemies.includes(id)}
+          onSeen={(id) => markSeen('enemies', id)}
+          onSelect={(enemySet) => handleUpdateSettings({ enemySet })}
           onClose={closeMenuScreen}
         />
       )}
@@ -678,7 +697,7 @@ export default function App() {
           onPlayForReal={() => handleStartGame(selectedTrack, false)}
           onPractice={() => handleStartGame(selectedTrack, true)}
           boss={engine.bossResult()}
-          bossName={engine.boss ? BOSS_LOOKS[engine.boss.plan.kind].name : undefined}
+          bossName={engine.boss ? bossName(engine.boss.plan.kind) : undefined}
           track={selectedTrack}
           scoreState={scoreState}
           scoreRecord={engine.practice ? null : engine.lastScore}

@@ -4,16 +4,16 @@ import { Point2D } from '../types/game';
 import { getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
 import { audioEngine } from '../audio/audioEngine';
 import { beatPosition, beatPulse } from '../audio/beatGrid';
-import { BOSS_LOOKS, BOSS_SCALE, bossFigures, BossLook, fistPath, LOB_START_LIFT, shadowFistShown, WINDUP_BEATS } from '../game/boss';
+import { BOSS_LOOKS, BOSS_SCALE, bossFigures, bossName, BossLook, fistPath, LOB_START_LIFT, shadowFistShown, WINDUP_BEATS } from '../game/boss';
 import { ArenaLayout, computeArenaLayout, FIGHTER_HEIGHT, FLOOR_Y } from '../game/layout';
 import { HIT_WINDOWS } from '../game/timing';
 import { HIT_LOG_FADE_SECONDS, HIT_LOG_SECONDS, hitLogArea, HitLogEntry, HudBox, JUDGEMENT_COLORS } from '../game/hitLog';
 import { Enemy } from '../types/game';
-import type { DebrisPiece } from '../game/debrisPhysics';
+import { knockedOverPose, LIMP_TIME, type DebrisPiece, type LooseItem } from '../game/debrisPhysics';
 import { enemyPoseFor } from '../game/customAnimation';
 import { getActiveAnimations } from '../game/animationLibrary';
 import { drawEnemyArt } from './enemyArt';
-import { onEnemyHead } from './enemySprites';
+import { drawLimpEnemy, drawWholeEnemy, onEnemyHead } from './enemySprites';
 import { drawHeroLoosePart, SILHOUETTE } from './heroSprites';
 import { drawBackdropLayers } from './backdropArt';
 import { drawConveyors, drawPit } from './stageArt';
@@ -358,7 +358,9 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
     ctx.translate(p.x, p.y);
     ctx.rotate(p.angle);
     // Bright on impact, then fades back so it never competes with incoming enemies.
-    const presence = 0.45 + 0.55 * p.heat;
+    // (a whole body, and what came off it: seen in the air, dim once it lies there)
+    const quiet = p.body || p.role in LOOSE_ITEMS ? Math.max(0.4, Math.min(0.9, 0.9 - (p.life - 0.3) * 0.6)) : 0.45;
+    const presence = quiet + (1 - quiet) * p.heat;
     ctx.globalAlpha = Math.max(0, p.alpha) * presence;
 
     // Same solid-neon look as the bodies they came from. Fresh pieces glow
@@ -370,6 +372,10 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
 
     if (p.art && drawDebrisArt(ctx, p.art, p.color, whiteHot ? p.heat : 0)) {
       // (the struck enemy's own arm, leg, chest or head)
+    } else if (p.body && drawKnockedOver(ctx, p, whiteHot ? p.heat : 0)) {
+      // (the whole enemy)
+    } else if (p.role in LOOSE_ITEMS) {
+      drawLooseBit(ctx, p, p.role as LooseItem);
     } else if (p.shape === 'circle') {
       neonHead(ctx, { x: 0, y: 0 }, p.radius, { color: outline, glow });
       ctx.fillStyle = '#ffffff';
@@ -395,6 +401,180 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
   }
 
   ctx.restore();
+}
+
+/** An enemy knocked over in one piece, white-hot at first. False until its pictures have loaded. */
+function drawKnockedOver(ctx: CanvasRenderingContext2D, p: DebrisPiece, heat: number): boolean {
+  const b = p.body!;
+  const pose = knockedOverPose(b, p.life);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  // (its bone runs up its body)
+  ctx.rotate(Math.PI / 2);
+  ctx.scale(b.scale * b.flip, b.scale);
+  ctx.translate(-b.middle.x, -b.middle.y);
+  let drawn: boolean;
+  if (p.life < LIMP_TIME) {
+    // (solid while it still moves: a see-through body of many pieces is slow to draw)
+    ctx.globalAlpha = 1;
+    drawn = drawWholeEnemy(ctx, b.who, pose, heat > 0 && p.life < 0.07 ? SILHOUETTE : p.color);
+  } else {
+    drawn = drawLimpEnemy(ctx, b.who, b.limp, b.middle, p.color);
+  }
+  ctx.restore();
+  return drawn;
+}
+
+/** What each loose item looks like, `r` its radius and `l` half its length. The outline is dark ink, drawn by `ink()`. */
+const LOOSE_ITEMS: Record<LooseItem, (ctx: CanvasRenderingContext2D, r: number, l: number, color: string, ink: () => void) => void> = {
+  pearl(ctx, r, _l, _color, ink) {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+  },
+  curler(ctx, r, l, _color, ink) {
+    ctx.rect(-l, -r, l * 2, r * 2);
+    ink();
+    // (the foil round its middle)
+    ctx.fillStyle = '#c2cfd8';
+    ctx.fillRect(-l * 0.6, -r + 0.6, l * 1.2, r * 2 - 1.2);
+  },
+  sweet(ctx, r, l, _color, ink) {
+    // (its wrapper is twisted at both ends)
+    for (const s of [-1, 1]) {
+      ctx.moveTo(s * r * 0.6, 0);
+      ctx.lineTo(s * (l + r * 0.6), -r * 0.9);
+      ctx.lineTo(s * (l + r * 0.6), r * 0.9);
+      ctx.closePath();
+    }
+    ink();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fillRect(-r * 0.5, -r * 0.6, r * 0.6, r * 0.45);
+  },
+  teeth(ctx, r, l, color, ink) {
+    // (two pink gums, a row of teeth on each, a little open at one end)
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(s * 0.16);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(-l, s > 0 ? 0 : -r * 1.3, l * 2, r * 1.3, r * 0.5);
+      ink();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.rect(-l * 0.85, s > 0 ? 0 : -r * 0.65, l * 1.7, r * 0.65);
+      for (let i = 1; i < 4; i++) {
+        ctx.moveTo(-l * 0.85 + (i * l * 1.7) / 4, 0);
+        ctx.lineTo(-l * 0.85 + (i * l * 1.7) / 4, s * r * 0.65);
+      }
+      ctx.lineWidth = 0.7;
+      ink();
+      ctx.restore();
+    }
+  },
+  wool(ctx, r, _l, _color, ink) {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+    // (the threads round it, and its loose end)
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const k of [0.3, 0.75]) {
+      ctx.moveTo(-r * 0.9, r * 0.3);
+      ctx.quadraticCurveTo(0, -r * k * 1.6, r * 0.9, r * 0.3);
+      ctx.moveTo(-r * 0.3, -r * 0.9);
+      ctx.quadraticCurveTo(r * k * 1.6, 0, -r * 0.3, r * 0.9);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.7, r * 0.7);
+    ctx.quadraticCurveTo(r * 1.8, r * 0.8, r * 1.9, r * 2);
+    ctx.stroke();
+  },
+  biscuit(ctx, r, _l, _color, ink) {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+    ctx.fillStyle = '#6b3a1c';
+    for (const [x, y] of [[-0.4, -0.35], [0.4, -0.2], [-0.1, 0.4], [0.5, 0.5], [-0.6, 0.25]]) ctx.fillRect(x * r - r * 0.13, y * r - r * 0.13, r * 0.3, r * 0.3);
+  },
+  fish(ctx, r, l, _color, ink) {
+    ctx.moveTo(-l * 0.7, 0);
+    ctx.lineTo(-l - r * 0.6, -r);
+    ctx.lineTo(-l - r * 0.6, r);
+    ctx.closePath();
+    ink();
+    ctx.beginPath();
+    ctx.ellipse(r * 0.2, 0, l, r, 0, 0, Math.PI * 2);
+    ink();
+    ctx.fillStyle = '#05090f';
+    ctx.beginPath();
+    ctx.arc(l * 0.6, -r * 0.25, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  flower(ctx, r, _l, color, ink) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.46, 0, Math.PI * 2);
+      ink();
+    }
+    ctx.fillStyle = color === '#ffd84a' ? '#ff8a2e' : '#ffd84a';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  duck(ctx, r, l, color, ink) {
+    // (its body, with the tail up)
+    ctx.moveTo(-l - r, -r * 0.7);
+    ctx.quadraticCurveTo(-l * 0.6, r * 0.1, l * 0.3, -r * 0.35);
+    ctx.quadraticCurveTo(l + r * 0.7, -r * 0.3, l + r * 0.3, r * 0.6);
+    ctx.quadraticCurveTo(l, r * 1.15, 0, r * 1.1);
+    ctx.quadraticCurveTo(-l - r * 0.7, r * 1.1, -l - r, -r * 0.7);
+    ink();
+    ctx.fillStyle = '#ff7a1e';
+    ctx.beginPath();
+    ctx.ellipse(l * 0.7 + r * 0.95, -r * 0.8, r * 0.5, r * 0.28, 0, 0, Math.PI * 2);
+    ink();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(l * 0.7, -r * 0.9, r * 0.78, 0, Math.PI * 2);
+    ink();
+    ctx.fillStyle = '#05090f';
+    ctx.beginPath();
+    ctx.arc(l * 0.7 + r * 0.25, -r * 1.05, r * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  ball(ctx, r, _l, _color, ink) {
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ink();
+    // (a tennis ball's two seams)
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 0.6, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.7;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(s * r * 1.3, 0, r * 0.9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  },
+};
+
+/** Something that came off a person who was knocked over */
+function drawLooseBit(ctx: CanvasRenderingContext2D, p: DebrisPiece, item: LooseItem) {
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#05090f';
+  ctx.lineWidth = 1.2;
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  LOOSE_ITEMS[item](ctx, p.radius, p.halfLength + p.radius * 0.4, p.color, () => {
+    ctx.fill();
+    ctx.stroke();
+  });
 }
 
 /** A struck enemy's own drawn piece, white-hot at first. False until its pictures have loaded. */
@@ -1152,11 +1332,11 @@ function drawBossBar(ctx: CanvasRenderingContext2D, engine: GameEngine, width: n
   ctx.textAlign = 'left';
   const nameX = tagX + tagW + tagPadX * 2 + Math.max(6, 1.4 * u);
   ctx.fillStyle = '#000000';
-  ctx.fillText(look.name.toUpperCase(), nameX, baseY + Math.max(2, 0.5 * u));
+  ctx.fillText(bossName(boss.plan.kind).toUpperCase(), nameX, baseY + Math.max(2, 0.5 * u));
   ctx.fillStyle = look.accent;
   ctx.shadowColor = look.accent;
   ctx.shadowBlur = 10;
-  ctx.fillText(look.name.toUpperCase(), nameX, baseY);
+  ctx.fillText(bossName(boss.plan.kind).toUpperCase(), nameX, baseY);
   ctx.shadowBlur = 0;
 
   if (boss.plan.kind === 'twins') {

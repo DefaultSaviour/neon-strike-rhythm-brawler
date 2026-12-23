@@ -51,7 +51,7 @@ export const UnlockHeader: React.FC<{ title: string; onClose: () => void; offer?
         )
       )}
     </div>
-    <div className="shrink-0 arc-in-right" style={{ width: `min(${u(70)}, 46%)` }}>
+    <div className="shrink-0 arc-in-right" style={{ width: `min(${u(80)}, 52%)` }}>
       {tabs}
     </div>
   </div>
@@ -288,10 +288,15 @@ export const UnlockFooter: React.FC<{ earned: number; count: number }> = ({ earn
     <div className="absolute font-black tracking-[0.2em] text-[color:var(--muted)] arc-in-left" style={{ left: u(5), bottom: u(4), fontSize: small, animationDelay: '0.2s' }}>
       <span className="text-[color:var(--yellow)]">{earned}</span>/{count} EARNED
     </div>
-    <div className="absolute arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ right: u(4), bottom: u(4), fontSize: `max(10px, ${u(2.2)})` }}>
-      ←→ BROWSE · ESC BACK
-    </div>
+    <UnlockKeys />
   </>
+);
+
+/** Bottom right: the keys (hidden on touch screens). */
+export const UnlockKeys: React.FC = () => (
+  <div className="absolute arc-blink font-black tracking-[0.3em] text-[color:var(--yellow)] whitespace-nowrap [@media(pointer:coarse)]:hidden" style={{ right: u(4), bottom: u(4), fontSize: `max(10px, ${u(2.2)})` }}>
+    ←→ BROWSE · ESC BACK
+  </div>
 );
 
 /** The keys: Left / Right move, Enter or Space picks, Escape goes back. Caught first, so the game's own keys never fire here too. */

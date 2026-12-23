@@ -545,6 +545,20 @@ for name, (a, b, poly, opts) in list(PARTS.items()) + [(n, (None, None, p, o)) f
             data[name]['nearArmShift'] = [round(v / SHRINK, 2) for v in mod.NEAR_ARM_SHIFT]
         if hasattr(mod, 'SHOULDER_OVER'):
             data[name]['nearShoulderOver'] = round(mod.SHOULDER_OVER / SHRINK, 2)
+        # SHOULDER_RING in joints.py: the outline of the near arm's round end (this radius) does not cross the chest
+        if hasattr(mod, 'SHOULDER_RING'):
+            data[name]['nearShoulderRing'] = round(mod.SHOULDER_RING / SHRINK, 2)
+        # THIGH_OVER in joints.py: the near thigh, this wide to each side, goes on up over the seat of the trousers with no
+        # outline between them. BAG: but not over what is in this circle (a middle and a radius)
+        if hasattr(mod, 'THIGH_OVER'):
+            data[name]['thighOver'] = round(mod.THIGH_OVER / SHRINK, 2)
+        if hasattr(mod, 'BAG'):
+            data[name]['bag'] = [*local(mod.BAG[0], origin), round(mod.BAG[1] / SHRINK, 2)]
+    # JOINS in joints.py: a limb of the same cloth as the one after it: their outline does not cross the joint between
+    # them (the radius of its round end there, picture pixels)
+    for limb, radius in getattr(mod, 'JOINS', {}).items():
+        if name in ('near' + limb, 'far' + limb):
+            data[name]['join'] = round(radius / SHRINK, 2)
     # HEAD_SCALE / TOP_HEAD_SCALE in joints.py: draw the head this much bigger or smaller (heads were drawn at different
     # sizes from fighter to fighter: every head is matched to Baba Yaga's)
     if name == 'head' and hasattr(mod, 'HEAD_SCALE'):
@@ -565,9 +579,12 @@ for name, (a, b, poly, opts) in list(PARTS.items()) + [(n, (None, None, p, o)) f
         # TOP_SAME_FLAGS in joints.py: the top torso draws its limbs the same way as the torso does (the Stallion's
         # top form has its own limb pieces, built like his normal ones: forearm and shin under, legs under the shorts)
         if getattr(mod, 'TOP_SAME_FLAGS', False):
+            # TOP_HEAD_OVER in joints.py: but its head is in front of both arms (a person who faces you)
             for flag in ('shoulderCap', 'forearmUnder', 'shinUnder', 'legsUnder', 'headUnder'):
-                if flag in data.get('torso', {}):
+                if flag in data.get('torso', {}) and not (flag == 'headUnder' and getattr(mod, 'TOP_HEAD_OVER', False)):
                     data[name][flag] = data['torso'][flag]
+        if hasattr(mod, 'TOP_SHOULDER_OVER'):
+            data[name]['nearShoulderOver'] = round(mod.TOP_SHOULDER_OVER / SHRINK, 2)
     print(name, im.size)
 with open(os.path.join(HERE, hero, 'parts.json'), 'w', newline='\n') as f:
     json.dump(data, f, indent=1)

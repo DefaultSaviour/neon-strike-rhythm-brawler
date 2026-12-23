@@ -38,6 +38,7 @@
  * through leaves it standing.)
  */
 import { EnemyTier, FrequencyBand, Lane } from '../types/game';
+import { type EnemySet, enemySetInUse } from './enemyStyles';
 
 export type BossKind = 'leaper' | 'runner' | 'twins' | 'shadow';
 /**
@@ -65,6 +66,15 @@ export const BOSS_LOOKS: Record<BossKind, BossLook> = {
   // Drawn as your own fighter (band and tier only shape the pieces it shatters into)
   shadow: { name: 'Shadow Fighter', band: 'sub', tier: 2, color: '#ff2bd6', accent: '#ffd1f7', crown: false },
 };
+
+/** The bosses' names when the enemies are another set (their looks stay: the colour and what they do are the same) */
+const BOSS_NAMES: Partial<Record<EnemySet, Partial<Record<BossKind, string>>>> = {
+  oaps: { leaper: 'Gran Slam', runner: 'Turbo Nan', twins: 'Grumpy Twins' },
+};
+
+export function bossName(kind: BossKind): string {
+  return BOSS_NAMES[enemySetInUse()]?.[kind] ?? BOSS_LOOKS[kind].name;
+}
 
 export const BOSS_KINDS: BossKind[] = ['leaper', 'runner', 'twins', 'shadow'];
 

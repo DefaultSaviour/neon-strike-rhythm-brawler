@@ -16,7 +16,7 @@ import { RunUnlock, unlocksBetween } from './runUnlocks';
 import { accuracyPercent, addRun, HERO_UNLOCKS, isHeroUnlocked, LifetimeStats, loadStats, newlyUnlocked, saveStats, withAdHero } from './heroUnlocks';
 import { isStanceUnlocked, nextStance } from './stanceUnlocks';
 import { audioEngine } from '../audio/audioEngine';
-import { ENEMY_ART, getEnemyStyle, resolveBandTier } from './enemyStyles';
+import { DEFAULT_ENEMY_SET, ENEMY_SET_LIST, enemyArtName, enemySetFromAddress, getEnemyStyle, isEnemySet, resolveBandTier, setEnemySet } from './enemyStyles';
 import { BREACH_LATE_SEC, DeathReport, explainDeath, judgeOffset, pickTarget, PressRecord, suggestLatencyOffsetMs } from './timing';
 import { burstOrb, DEBRIS_GRAVITY, DebrisPiece, DebrisWorld, shatterEnemy, stepDebris, trimDebris } from './debrisPhysics';
 import { BeatGrid, beatPosition, beatPulse, gridForNotes } from '../audio/beatGrid';
@@ -33,7 +33,7 @@ import { enemyPoseFor } from './customAnimation';
 import { getActiveAnimations } from './animationLibrary';
 import { progressStore } from '../platform/crazyGames';
 import { activeBackdrop, BACKDROP_ITEMS, BackdropItem, BackdropLayer, isBackdropUnlocked, nextBackdrop } from './backdrops';
-import { loadSeen, saveSeen, UnlockKind, unlockKey, unseen } from './seenUnlocks';
+import { loadSeen, saveSeen, SeenKind, unlockKey, unseen } from './seenUnlocks';
 import { addHitLog, HitLogEntry, liveHitLog } from './hitLog';
 import {
   approachSecFor,
@@ -267,21 +267,23 @@ export class GameEngine {
       ...HEROES.filter((h) => this.isHeroUnlocked(h.id)).map((h) => unlockKey('hero', h.id)),
       ...ENEMY_MOTION_STYLES.filter((m) => this.isStanceUnlocked(m.id)).map((m) => unlockKey('stance', m.id)),
       ...BACKDROP_ITEMS.filter((b) => this.isBackdropUnlocked(b.id)).map((b) => unlockKey('backdrop', b.id)),
+      // (the set every game starts with is nothing new)
+      ...ENEMY_SET_LIST.filter((s) => s.id !== DEFAULT_ENEMY_SET).map((s) => unlockKey('enemies', s.id)),
     ];
   }
 
   /** Open unlocks not yet tapped on, by kind: their ids */
-  public unseenUnlocks(): Record<UnlockKind, string[]> {
-    const out: Record<UnlockKind, string[]> = { hero: [], stance: [], backdrop: [] };
+  public unseenUnlocks(): Record<SeenKind, string[]> {
+    const out: Record<SeenKind, string[]> = { hero: [], stance: [], backdrop: [], enemies: [] };
     for (const key of unseen(this.openUnlockKeys(), this.seenUnlocks)) {
-      const [kind, id] = key.split(':') as [UnlockKind, string];
+      const [kind, id] = key.split(':') as [SeenKind, string];
       out[kind].push(id);
     }
     return out;
   }
 
   /** The player tapped on an unlock: its badge goes. Returns true if it was new. */
-  public markUnlockSeen(kind: UnlockKind, id: string): boolean {
+  public markUnlockSeen(kind: SeenKind, id: string): boolean {
     const key = unlockKey(kind, id);
     if (this.seenUnlocks.has(key)) return false;
     this.seenUnlocks = new Set(this.seenUnlocks).add(key);
@@ -459,13 +461,16 @@ export class GameEngine {
         if (!['both', 'tone', 'surge', 'off'].includes(this.settings.hitSound)) {
           this.settings.hitSound = 'surge';
         }
+        if (!isEnemySet(this.settings.enemySet)) delete this.settings.enemySet;
         audioEngine.setVolume(this.settings.volume, this.settings.sfxVolume);
       }
     } catch {}
+    setEnemySet(enemySetFromAddress() ?? this.settings.enemySet ?? DEFAULT_ENEMY_SET);
   }
 
   public saveSettings(newSettings: Partial<AudioSettings>) {
     this.settings = { ...this.settings, ...newSettings };
+    if (newSettings.enemySet) setEnemySet(newSettings.enemySet);
     try {
       progressStore()?.setItem('neon_strike_settings', JSON.stringify(this.settings));
       audioEngine.setVolume(this.settings.volume, this.settings.sfxVolume);
@@ -916,7 +921,7 @@ export class GameEngine {
         accent: look.accent,
         limbScale: getEnemyStyle(look.band, look.tier).limbScale,
         // (the Shadow Fighter is drawn as your own fighter, so it breaks into that fighter's pieces)
-        art: this.boss!.plan.kind === 'shadow' ? this.hero.id : ENEMY_ART[look.band][look.tier],
+        art: this.boss!.plan.kind === 'shadow' ? this.hero.id : enemyArtName(look.band, look.tier),
         hasBlade: look.band !== 'sub',
         power: 2.4,
         extraShards: 14,
@@ -976,7 +981,7 @@ export class GameEngine {
         color: enemy.color,
         accent: style.accent,
         limbScale: style.limbScale,
-        art: enemy.band && enemy.tier ? ENEMY_ART[enemy.band][enemy.tier] : undefined,
+        art: enemy.band && enemy.tier ? enemyArtName(enemy.band, enemy.tier) : undefined,
         hasBlade: enemy.band !== 'sub',
         power: judgementPower * comboPower,
         extraShards,

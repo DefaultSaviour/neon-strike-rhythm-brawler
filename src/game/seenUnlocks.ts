@@ -6,10 +6,12 @@
  */
 
 export type UnlockKind = 'hero' | 'stance' | 'backdrop';
+/** Everything that can wear a badge: the unlocks, and the sets of enemies (open to all, but new) */
+export type SeenKind = UnlockKind | 'enemies';
 
 const STORAGE_KEY = 'neon_strike_seen_unlocks_v1';
 
-export const unlockKey = (kind: UnlockKind, id: string) => `${kind}:${id}`;
+export const unlockKey = (kind: SeenKind, id: string) => `${kind}:${id}`;
 
 /**
  * The saved list. With nothing saved yet (a new player, or one from before

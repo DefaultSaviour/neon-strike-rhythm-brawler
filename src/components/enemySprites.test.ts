@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { shatterEnemy } from '../game/debrisPhysics';
+import { DEBRIS_GRAVITY, knockedOverPose, shatterEnemy, stepDebris } from '../game/debrisPhysics';
 import { enemyPose } from '../game/enemyMotion';
-import { ENEMY_ART } from '../game/enemyStyles';
+import { type ENEMY_ART, ENEMY_SETS, FALLS_WHOLE } from '../game/enemyStyles';
 import { HERO_PARTS } from '../game/heroParts';
 import { enemySkeleton } from './enemySprites';
 
-const drawn = Object.values(ENEMY_ART).flatMap((tiers) => Object.values(tiers));
+const drawn = Object.values<typeof ENEMY_ART>(ENEMY_SETS).flatMap((set) => Object.values(set).flatMap((tiers) => Object.values(tiers)));
 
 /** A repeatable random source */
 const seeded = () => {
@@ -13,10 +13,10 @@ const seeded = () => {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 };
 
-const shatter = (art: string | undefined, style: 'run' | 'robot' = 'run', facing = -1) => {
+const shatter = (art: string | undefined, style: 'run' | 'robot' | 'handstand' = 'run', facing = -1, power = 1) => {
   let id = 0;
   return shatterEnemy(
-    { x: 0, pose: enemyPose(style, 0.5, 'heavy'), facing, scale: 1.15, color: '#ff1744', accent: '#ff8a80', art, hasBlade: false, power: 1, extraShards: 0, random: seeded() },
+    { x: 0, pose: enemyPose(style, 0.5, 'heavy'), facing, scale: 1.15, color: '#ff1744', accent: '#ff8a80', art, hasBlade: false, power, extraShards: 0, random: seeded() },
     () => id++
   );
 };
@@ -29,7 +29,8 @@ describe('enemies drawn from pictures', () => {
       expect(parts, who).toBeDefined();
       expect(parts.topHead, who).toBeDefined();
       expect(parts.topTorso, who).toBeDefined();
-      // (its shoulder plate, over the top of the arm: a piece of the chest, so it shares the chest's joints)
+      // (a machine's shoulder plate, over the top of the arm: a piece of the chest, so it shares the chest's joints)
+      if (!FALLS_WHOLE.has(who!))
       for (const [plate, chest] of [[parts.plate, parts.torso], [parts.topPlate, parts.topTorso]] as const) {
         expect(plate, who).toBeDefined();
         const length = (p: { a: readonly number[]; b: readonly number[] }) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]);
@@ -56,6 +57,48 @@ describe('enemies drawn from pictures', () => {
     expect(shatter('titan', 'robot').flatMap((p) => (p.art ? [p.art.part] : []))).toEqual(expect.arrayContaining(['topHead', 'topTorso']));
     expect(shatter('titan', 'run', 1).find((p) => p.art)!.art!.flip).toBe(1);
     expect(shatter('titan', 'run', -1).find((p) => p.art)!.art!.flip).toBe(-1);
+  });
+
+  it('has its head on: the neck and the shoulders are places on the chest', () => {
+    for (const who of drawn)
+      for (const name of ['torso', 'topTorso'] as const) {
+        const chest = HERO_PARTS[who!][name]!;
+        for (const joint of ['neck', 'nearShoulder', 'farShoulder'] as const) {
+          const [x, y] = chest[joint]!;
+          expect(x > 0 && x < chest.w && y > 0 && y < chest.h, `${who} ${name} ${joint}`).toBe(true);
+        }
+        // The neck is at the top, between the shoulders
+        expect(chest.neck![1], `${who} ${name}`).toBeLessThan(chest.h * 0.35);
+      }
+  });
+
+  it('knocks a person over in one piece, flat on the back', () => {
+    for (const who of FALLS_WHOLE)
+    for (const style of ['run', 'robot', 'handstand'] as const)
+      for (const facing of [1, -1])
+        for (const power of [0.9, 1.35, 2.4]) {
+          const pieces = shatter(who, style, facing, power);
+          const says = `${who} ${style} ${facing} ${power}`;
+          // (no arm, leg or head on its own)
+          expect(pieces.filter((p) => ['body', 'head', 'torso', 'limb', 'weapon'].includes(p.role)).map((p) => p.role), says).toEqual(['body']);
+          expect(pieces.some((p) => !['body', 'shard'].includes(p.role)), `${says}: loses something of its own`).toBe(true);
+          expect(pieces.some((p) => p.art), says).toBe(false);
+          const [body] = pieces;
+          expect(pieces.length, says).toBeGreaterThan(6);
+          expect(Math.sign(body.vx), says).toBe(-facing);
+          for (let t = 0; t < 1.3; t += 1 / 60) stepDebris(pieces, { floorY: 68, pitHalfWidth: 0, beltSpeed: 0, gravity: DEBRIS_GRAVITY }, 1 / 60);
+          // Lying down, face up: the way it faces is a quarter turn round from its head
+          expect(Math.abs(Math.sin(body.angle)), says).toBeLessThan(0.12);
+          expect(Math.sin(body.angle + (body.body!.flip * Math.PI) / 2), says).toBeLessThan(-0.9);
+          expect(body.y + body.radius, says).toBeLessThan(69);
+        }
+  });
+
+  it('starts to fall from the pose it was hit in, and ends limp', () => {
+    const body = shatter('granny')[0].body!;
+    expect(knockedOverPose(body, 0)).toEqual(body.from);
+    expect(knockedOverPose(body, 1).frontHand).toEqual(body.limp.frontHand);
+    expect(knockedOverPose(shatter('granny', 'robot')[0].body!, 1).facingCamera).toBe(true);
   });
 
   it('loses its wings or its tail when it breaks', () => {
