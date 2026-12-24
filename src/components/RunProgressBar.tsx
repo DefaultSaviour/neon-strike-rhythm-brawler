@@ -192,9 +192,11 @@ function drawFrame(ctx: CanvasRenderingContext2D, width: number, run: RunProgres
   ctx.font = `600 ${textSize}px "JetBrains Mono", monospace`;
   ctx.fillStyle = '#64748b';
   ctx.textAlign = 'left';
-  ctx.fillText('0:00', x0 - 4, barY + 9 + textSize);
+  // (on a phone these are too big for the room under the bar: the line of text below says how far you got)
+  const room = barY + 9 + textSize <= HEIGHT;
+  if (room) ctx.fillText('0:00', x0 - 4, barY + 9 + textSize);
   ctx.textAlign = 'right';
-  ctx.fillText(formatSongTime(run.durationSec), x1 + 14, barY + 9 + textSize);
+  if (room) ctx.fillText(formatSongTime(run.durationSec), x1 + 14, barY + 9 + textSize);
   ctx.restore();
 
   drawFlag(ctx, x1 + 6, barY, run.cleared && arrived);

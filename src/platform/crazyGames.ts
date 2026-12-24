@@ -77,6 +77,11 @@ export function initCrazyGames(): Promise<boolean> {
   return ready;
 }
 
+/** Whether the game runs on CrazyGames. Ask after initCrazyGames. */
+export function onCrazyGames(): boolean {
+  return environment === 'crazygames';
+}
+
 /** The SDK's game module, only once the SDK has started and is live here. */
 function game() {
   return environment === 'crazygames' || environment === 'local' ? sdk()?.game : undefined;

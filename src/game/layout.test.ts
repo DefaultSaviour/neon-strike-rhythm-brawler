@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeArenaLayout, FIGHTER_HEIGHT, FLOOR_Y, SPAWN_DISTANCE, VISIBLE_HALF_WIDTH } from './layout';
+import { computeArenaLayout, FIGHTER_HEIGHT, FLOOR_Y, isShortFight, SPAWN_DISTANCE, VISIBLE_HALF_WIDTH } from './layout';
 
 describe('computeArenaLayout', () => {
   it('makes fighters about a third of the screen tall on a laptop', () => {
@@ -41,6 +41,18 @@ describe('computeArenaLayout', () => {
       const l = computeArenaLayout(w, h);
       const headTop = l.floorScreenY - FIGHTER_HEIGHT * l.scale;
       expect(headTop).toBeGreaterThan(0);
+    }
+  });
+
+  it('stands the fight lower and bigger on a phone on its side, and nowhere else', () => {
+    for (const [w, h] of [[733, 272], [803, 360], [844, 390], [800, 450]]) {
+      expect(isShortFight(w, h), `${w}x${h}`).toBe(true);
+      expect(computeArenaLayout(w, h).floorScreenY / h).toBeCloseTo(0.88);
+    }
+    // (CrazyGames' frames on a computer, an upright phone, and big screens however wide)
+    for (const [w, h] of [[821, 462], [907, 510], [390, 292], [2560, 1080]]) {
+      expect(isShortFight(w, h), `${w}x${h}`).toBe(false);
+      expect(computeArenaLayout(w, h).floorScreenY / h).toBeCloseTo(0.8);
     }
   });
 

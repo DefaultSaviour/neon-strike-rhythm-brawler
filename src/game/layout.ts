@@ -31,6 +31,18 @@ const FLOOR_SCREEN_FRACTION = 0.8;
 /** Target fighter height as a fraction of screen height */
 const FIGHTER_SCREEN_FRACTION = 0.34;
 /**
+ * A phone on its side: no taller than this (px), and at least this much wider than tall. There is nothing written under
+ * the fight there, so it stands lower and bigger, and the sky has room for the score.
+ */
+export const SHORT_FIGHT = { height: 450, aspect: 1.5 };
+const SHORT_FLOOR_FRACTION = 0.88;
+const SHORT_FIGHTER_FRACTION = 0.4;
+
+export function isShortFight(width: number, height: number): boolean {
+  return height <= SHORT_FIGHT.height && width >= height * SHORT_FIGHT.aspect;
+}
+
+/**
  * The arena looks and plays the same on every screen: enemies always pass
  * SPAWN_DISTANCE from the centre one approach before their beat, and cross to
  * the strike line at the same speed. At least VISIBLE_HALF_WIDTH either side
@@ -49,11 +61,12 @@ const MAX_SCALE = 6;
 const HORIZON_ABOVE_FLOOR = 175;
 
 export function computeArenaLayout(width: number, height: number): ArenaLayout {
-  const byHeight = (height * FIGHTER_SCREEN_FRACTION) / FIGHTER_HEIGHT;
+  const short = isShortFight(width, height);
+  const byHeight = (height * (short ? SHORT_FIGHTER_FRACTION : FIGHTER_SCREEN_FRACTION)) / FIGHTER_HEIGHT;
   const byWidth = width / MIN_VISIBLE_WORLD_WIDTH;
   const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, byHeight, byWidth));
 
-  const floorScreenY = height * FLOOR_SCREEN_FRACTION;
+  const floorScreenY = height * (short ? SHORT_FLOOR_FRACTION : FLOOR_SCREEN_FRACTION);
   const originY = floorScreenY - FLOOR_Y * scale;
   // Horizon sits well above the fighters' heads, so they stand against a calm
   // receding floor instead of the bright sky (easier to read, feels deeper).

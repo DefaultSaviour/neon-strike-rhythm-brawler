@@ -76,11 +76,6 @@
 /* The big numbers: tight lines, a hard shadow so they read over the fight */
 .hud-num { line-height: 0.92; }
 .hud-num:not(.arc-split) { text-shadow: 0 calc(var(--u) * 0.5) 0 #000; }
-/* The practice banner only fits over the fight when the game box is at least 520px tall
-   (the box is min(100dvh, 75vw) tall, so a narrow window counts as short too) */
-@media (max-height: 520px), (max-width: 693px) {
-  .hud .practice-banner { display: none; }
-}
 /* The faint key / tap hints at the bottom */
 .hud-hint {
   font-size: max(11px, calc(var(--u) * 2.4));
@@ -91,14 +86,18 @@
 
 /* Over the frozen fight (the pause screen): the game shows through, dimmed */
 .arc-frame.is-see-through { background: rgba(5, 5, 12, 0.5); }
-.arc-pause .arc-screen { overflow: visible; }
+.arc-pause .arc-screen { --pause-w: min(40%, calc(var(--u) * 64)); overflow: visible; }
+/* (as SHORT_MENU in useMedia.ts: Restart and Quit sit side by side there) */
+@media (max-height: 400px), (max-width: 533px) {
+  .arc-pause .arc-screen { --pause-w: min(52%, calc(var(--u) * 90)); }
+}
 /* The pause screen's slanted panel, with a pink edge along its slant */
 .arc-pause-panel, .arc-pause-edge {
   position: absolute;
   top: calc((var(--h) - 100dvh) / 2 - 1px);
   bottom: calc((var(--h) - 100dvh) / 2 - 1px);
   left: 0;
-  width: calc(min(40%, calc(var(--u) * 64)) + var(--u) * 12);
+  width: calc(var(--pause-w) + var(--u) * 12);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 16) 100%, 0 100%);
   pointer-events: none;
 }
@@ -272,7 +271,7 @@
   color: rgba(255, 255, 255, 0.78);
 }
 .arc-btn.is-lg { height: calc(var(--u) * 14); font-size: calc(var(--u) * 6.6); }
-.arc-btn.is-sm { height: calc(var(--u) * 9); font-size: calc(var(--u) * 3.4); padding: 0 calc(var(--u) * 3); }
+.arc-btn.is-sm { height: calc(var(--u) * 9); font-size: max(11px, calc(var(--u) * 3.4)); padding: 0 calc(var(--u) * 3); }
 .arc-btn .arc-key {
   font-family: 'JetBrains Mono', monospace;
   font-style: normal;

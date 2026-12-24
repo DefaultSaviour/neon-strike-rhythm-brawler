@@ -5,6 +5,8 @@ import type { EnemyMotionStyle } from '../game/enemyMotion';
 import { PRELOADED_TRACKS, audioEngine } from '../audio/audioEngine';
 import { ArcadeScreen, SlantButton } from './arcade/ui';
 import { TitleFight } from './arcade/TitleFight';
+import { FullScreenButton } from './arcade/FullScreenButton';
+import { SHORT_MENU, useMedia } from './useMedia';
 
 /**
  * The title screen, in the arcade style: the logo, the menu down the left
@@ -60,12 +62,13 @@ const u = (n: number) => `calc(var(--u) * ${n})`;
  * or the two halves of a touch screen). A yellow block slides to the one
  * that's on.
  */
-const ControlsSwitch: React.FC<{ one: boolean; active: boolean; onToggle: () => void; onHover: () => void; delay: number }> = ({
+const ControlsSwitch: React.FC<{ one: boolean; active: boolean; onToggle: () => void; onHover: () => void; delay: number; wide: boolean }> = ({
   one,
   active,
   onToggle,
   onHover,
   delay,
+  wide,
 }) => {
   const cut = u(2.6);
   const slant = `polygon(${cut} 0, 100% 0, calc(100% - ${cut}) 100%, 0 100%)`;
@@ -90,7 +93,7 @@ const ControlsSwitch: React.FC<{ one: boolean; active: boolean; onToggle: () => 
       style={{
         animationDelay: `${delay}s`,
         height: u(10),
-        width: active ? '104%' : '100%',
+        width: active && wide ? '104%' : '100%',
         padding: 0,
         gap: 0,
         background: active ? '#2a2a3d' : undefined,
@@ -129,6 +132,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   notice,
 }) => {
   const [selected, setSelected] = useState(0);
+  // A short screen: Play, and under it the rest two by two (one under the other they ran off the bottom)
+  const short = useMedia(SHORT_MENU);
+  const navWidth = short ? `min(52%, ${u(104)})` : `min(46%, ${u(70)})`;
 
   const heroIndex = Math.max(0, unlockedHeroes.indexOf(heroId));
   const switchHero = (step: number) => {
@@ -170,7 +176,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     <ArcadeScreen label="Main menu">
       {/* Your fighter, breaking up the title song's enemies on their notes (left of it is the menu) */}
       {/* (A canvas won't stretch between its edges like a box does, so it sits in one that does) */}
-      <div className="absolute pointer-events-none" style={{ left: `calc(${u(6)} + min(46%, ${u(70)}) * 1.08)`, right: 0, top: 0, bottom: 0 }}>
+      <div className="absolute pointer-events-none" style={{ left: `calc(${u(6)} + ${navWidth} * ${short ? 1 : 1.08})`, right: 0, top: 0, bottom: 0 }}>
         <TitleFight
           key={heroId}
           heroId={heroId}
@@ -203,11 +209,14 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           )}
         </div>
         {/* The Pose Studio is a dev-only designer tool (see studioAccess): tucked up here, not in the menu */}
-        {STUDIO_ENABLED && (
-          <SlantButton size="sm" variant="alt" onClick={() => onChoose('studio')} style={{ marginTop: u(1) }}>
-            Pose Studio
-          </SlantButton>
-        )}
+        <div className="flex" style={{ gap: u(1.4), marginTop: u(1) }}>
+          {STUDIO_ENABLED && (
+            <SlantButton size="sm" variant="alt" onClick={() => onChoose('studio')}>
+              Pose Studio
+            </SlantButton>
+          )}
+          <FullScreenButton />
+        </div>
       </div>
 
       {/* Logo */}
@@ -221,12 +230,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       </div>
 
       {/* Menu */}
-      <nav className="absolute flex flex-col" style={{ left: u(6), top: u(31), gap: u(1.2), width: `min(46%, ${u(70)})` }} aria-label="Main menu">
+      <nav className={`absolute ${short ? 'grid grid-cols-[1fr_1.25fr]' : 'flex flex-col'}`} style={{ left: u(6), top: u(31), gap: u(short ? 2 : 1.2), width: navWidth }} aria-label="Main menu">
         {MENU.map((c, i) => {
           const active = i === selected;
           if (c.id === 'buttons') {
             return (
-              <ControlsSwitch key={c.id} one={oneButtonMode} active={active} onToggle={onToggleOneButtonMode} onHover={() => setSelected(i)} delay={i * 0.05} />
+              <ControlsSwitch key={c.id} one={oneButtonMode} active={active} onToggle={onToggleOneButtonMode} onHover={() => setSelected(i)} delay={i * 0.05} wide={!short} />
             );
           }
           const play = c.id === 'newGame';
@@ -238,8 +247,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               onMouseEnter={() => setSelected(i)}
               onFocus={() => setSelected(i)}
               onClick={() => pick(c.id)}
-              className={`arc-in-left justify-start ${play ? 'arc-pulse' : ''}`}
-              style={{ animationDelay: `${i * 0.05}s`, width: play ? '108%' : active ? '104%' : '100%', height: play ? undefined : u(10) }}
+              className={`arc-in-left justify-start ${play ? 'arc-pulse' : ''} ${play && short ? 'col-span-2' : ''}`}
+              style={{ animationDelay: `${i * 0.05}s`, width: short ? '100%' : play ? '108%' : active ? '104%' : '100%', height: play ? undefined : u(10) }}
             >
               {c.label}
               {play && <span className="arc-sub">{songCount} SONGS</span>}

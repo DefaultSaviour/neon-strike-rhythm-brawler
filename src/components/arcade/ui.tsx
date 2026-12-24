@@ -243,7 +243,7 @@ export function ArcadeSwitch<T extends string>({ label, options, value, onChange
           aria-checked={i === index}
           onClick={() => onChange(o.id)}
           className="relative arc-display whitespace-nowrap cursor-pointer"
-          style={{ fontSize: 'calc(var(--u) * 3.4)', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.8)' }}
+          style={{ fontSize: 'max(11px, calc(var(--u) * 3.4))', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.8)' }}
         >
           {o.label}
         </button>
