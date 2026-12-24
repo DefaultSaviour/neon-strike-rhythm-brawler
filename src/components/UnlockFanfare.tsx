@@ -14,6 +14,7 @@ import { EnemyFigure, EnemyLineup } from './arcade/EnemyFigure';
 import { BackdropReveal } from './arcade/BackdropReveal';
 import { ShowcaseCounter, showcaseCombo } from './arcade/fighterCarousel';
 import { heardBeat, small, u, UnlockCarousel } from './arcade/UnlockCarousel';
+import { figuresWaiting, sidesStandStill } from './arcade/menuFigure';
 import { RevealKind, revealLength, RevealPhase, revealPhase, spinLeft, spinPlaces } from './arcade/unlockReveal';
 import { CAST, ORDER as STANCE_ORDER } from './StancesScreen';
 
@@ -34,6 +35,9 @@ import { CAST, ORDER as STANCE_ORDER } from './StancesScreen';
  * thanks". Every offer can also be earned by playing, as CrazyGames
  * requires, and the card says how.
  */
+
+/** The most the spin waits for its pictures (ms): one that never comes must not hold it up */
+const LONGEST_WAIT = 4000;
 
 interface UnlockFanfareProps {
   unlocks: RunUnlock[];
@@ -96,26 +100,29 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
     else setStep((s) => s + 1);
   }, [last, onClose]);
 
-  // The reveal's clock: restarts with each card; a tap moves it to the end
-  const startedAt = useRef(performance.now());
-  const elapsed = useCallback(() => (performance.now() - startedAt.current) / 1000, []);
+  // The reveal's clock: restarts with each card; a tap moves it to the end. It waits (null) till everybody is drawn, or a
+  // slow phone would draw them in the middle of the spin.
+  const startedAt = useRef<number | null>(null);
+  const elapsed = useCallback(() => (startedAt.current === null ? 0 : (performance.now() - startedAt.current) / 1000), []);
   const [phase, setPhase] = useState<RevealPhase>('spin');
-  const [spin, setSpin] = useState(0);
+  const [waiting, setWaiting] = useState(true);
   const ring = card?.u.kind === 'hero' ? FIGHTERS.length : card?.u.kind === 'enemies' ? ENEMY_SET_LIST.length : STANCE_ORDER.length;
   const places = spinPlaces(ring);
+  const spin = useCallback(() => spinLeft(elapsed(), places), [elapsed, places]);
   const skip = useCallback(() => {
-    startedAt.current = Math.min(startedAt.current, performance.now() - revealLength(kind) * 1000);
+    startedAt.current = Math.min(startedAt.current ?? Infinity, performance.now() - revealLength(kind) * 1000);
   }, [kind]);
   useEffect(() => {
-    startedAt.current = performance.now();
+    startedAt.current = null;
     setPhase('spin');
-    setSpin(kind === 'carousel' ? places : 0);
+    setWaiting(true);
+    const opened = performance.now();
     let raf = 0;
     let was: RevealPhase = 'spin';
     const tick = () => {
-      const t = elapsed();
-      const now = revealPhase(kind, t);
-      if (kind === 'carousel') setSpin(spinLeft(t, places));
+      if (startedAt.current === null && (!figuresWaiting() || performance.now() - opened > LONGEST_WAIT)) startedAt.current = performance.now();
+      if (startedAt.current !== null) setWaiting(false);
+      const now = revealPhase(kind, elapsed());
       if (now !== was) {
         // A chime as it lands (not for the ad offer: that one chimes when it's taken)
         if (was === 'spin' && !card?.offer) audioEngine.playUnlockFanfare();
@@ -123,7 +130,6 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
         setPhase(now);
       }
       if (now !== 'ready') raf = requestAnimationFrame(tick);
-      else setSpin(0);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -219,7 +225,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
           {landed && (
             <div
               aria-hidden="true"
-              className="absolute unlock-rays pointer-events-none"
+              className={`absolute pointer-events-none ${sidesStandStill() ? '' : 'unlock-rays'}`}
               style={{
                 left: `calc(50% - ${u(40)})`,
                 top: u(6),
@@ -233,6 +239,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
               }}
             />
           )}
+          <div className="absolute inset-0" style={{ opacity: waiting ? 0 : 1, transition: waiting ? 'none' : 'opacity 0.15s' }}>
           <UnlockCarousel
             key={step}
             label={card.u.kind === 'hero' ? 'Fighters' : card.u.kind === 'enemies' ? 'Enemies' : 'Stances'}
@@ -270,6 +277,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
               return <EnemyFigure stance={id} band={b} tier={t} beatNow={heardBeat} locked={!isThis(id) && !isStanceUnlocked(id, stats)} stomps={inFocus && landed} className="w-full h-full" />;
             }}
           />
+          </div>
           {/* The combo a new fighter builds */}
           {landed && card.u.kind === 'hero' && (
             <div className="absolute pointer-events-none arc-in-right" style={{ left: `calc(50% + ${u(19)})`, top: u(19) }} aria-hidden="true">

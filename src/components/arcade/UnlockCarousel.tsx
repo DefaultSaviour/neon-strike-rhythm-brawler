@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { audioEngine } from '../../audio/audioEngine';
 import { AdOffer, AdOfferButton, FitText, FOOT_ROOM, SlantButton } from './ui';
 import { arcadeUnit, SHORT_MENU, useMedia } from '../useMedia';
@@ -83,12 +83,14 @@ export const UnlockCarousel: React.FC<{
   /**
    * Places still to turn before landing on the one in focus (the unlock
    * popup spins the carousel): things slide in from the right as it counts
-   * down to 0. While it's set, the carousel can't be dragged or tapped.
+   * down to 0. It is asked in every frame, and moves them without drawing
+   * the screen again: that was too much for a phone. Everything stays on
+   * the page then, so nothing is drawn anew as it comes round.
    */
-  spin?: number;
+  spin?: () => number;
   /** Hide the ‹ › buttons and ignore drags and taps (the unlock popup) */
   still?: boolean;
-}> = ({ label, count, focus, onMove, keyAt, nameAt, isNewAt, render, floorColor, spin = 0, still = false }) => {
+}> = ({ label, count, focus, onMove, keyAt, nameAt, isNewAt, render, floorColor, spin, still = false }) => {
   // On a phone: on the left of the screen and a lot bigger, with the words beside it (see UnlockInfo), not under it
   const beside = useMedia(SHORT_MENU) && !still;
   const box = beside ? { w: 80, h: 58, bottom: 6 } : { w: BOX_W, h: BOX_H, bottom: BOX_BOTTOM };
@@ -98,8 +100,37 @@ export const UnlockCarousel: React.FC<{
   // When the screen opened: things slide in then, but not ones dragged into view later
   const openedAt = useRef(performance.now());
   // ...and not at all when it opens spinning (the spin is its entrance)
-  const slideIn = useRef(spin === 0);
+  const slideIn = useRef(!spin);
   const opening = slideIn.current && performance.now() - openedAt.current < 900;
+  // The spin
+  const places = useRef<(HTMLDivElement | null)[]>([]);
+  const spinNow = useRef(spin);
+  spinNow.current = spin;
+  const spins = !!spin;
+  useLayoutEffect(() => {
+    if (!spins) return;
+    let raf = 0;
+    let was = NaN;
+    const turn = () => {
+      raf = requestAnimationFrame(turn);
+      const left = spinNow.current?.() ?? 0;
+      if (left === was) return;
+      was = left;
+      places.current.forEach((el, i) => {
+        if (!el) return;
+        const at = wrapOffset(carouselOffset(i, focus, count) + left, count);
+        const seen = Math.abs(at) < 3;
+        el.style.visibility = seen ? 'visible' : 'hidden';
+        if (!seen) return;
+        const place = placeAt(at);
+        el.style.transform = `translateX(${u(place.x)}) scale(${place.scale})`;
+        el.style.opacity = `${place.opacity}`;
+        el.style.zIndex = `${Math.round(20 - Math.abs(at) * 2)}`;
+      });
+    };
+    turn();
+    return () => cancelAnimationFrame(raf);
+  }, [spins, focus, count]);
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || still) return;
     const startX = e.clientX;
@@ -164,14 +195,17 @@ export const UnlockCarousel: React.FC<{
       >
         {Array.from({ length: count }, (_, i) => {
           const off = carouselOffset(i, focus, count);
-          // Where it is right now, with the drag or the spin (a fraction of a place, or several)
-          const at = wrapOffset(off + drag + spin, count);
-          if (Math.abs(at) > (beside ? 1.6 : 3.5)) return null;
+          // Where it is right now, with the drag (a fraction of a place, or several)
+          const at = wrapOffset(off + drag, count);
+          if (!spins && Math.abs(at) > (beside ? 1.6 : 3.5)) return null;
           const place = placeAt(at);
           const inFocus = off === 0;
           return (
             <div
               key={keyAt(i)}
+              ref={(el) => {
+                places.current[i] = el;
+              }}
               className="absolute pointer-events-none"
               aria-hidden={!inFocus}
               style={{
@@ -179,12 +213,17 @@ export const UnlockCarousel: React.FC<{
                 bottom: u(4),
                 width: u(box.w),
                 height: u(box.h),
-                zIndex: Math.round(20 - Math.abs(at) * 2),
-                opacity: place.opacity,
                 transformOrigin: '50% 100%',
-                transform: `translateX(${u(place.x)}) scale(${place.scale})`,
-                // Straight under the finger while dragging (or turning with the spin), then a quick settle
-                transition: drag || spin ? 'none' : 'transform 0.38s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.3s',
+                // (while it spins, the rest is set in every frame, above)
+                ...(spins
+                  ? { willChange: 'transform' }
+                  : {
+                      zIndex: Math.round(20 - Math.abs(at) * 2),
+                      opacity: place.opacity,
+                      transform: `translateX(${u(place.x)}) scale(${place.scale})`,
+                      // Straight under the finger while dragging, then a quick settle
+                      transition: drag ? 'none' : 'transform 0.38s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.3s',
+                    }),
               }}
             >
               {/* Slides in when the screen opens, the one in focus first (inside: the outer box is moved by the carousel) */}

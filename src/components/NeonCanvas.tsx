@@ -32,6 +32,8 @@ interface NeonCanvasProps {
   scanlines: boolean;
   /** A menu lies over all of it: nothing needs to be drawn */
   covered?: boolean;
+  /** Make no pictures for the next song just now: the unlock popup needs all of a slow phone */
+  rest?: boolean;
 }
 
 /** How long a struck enemy flashes white before it is gone (ms) */
@@ -39,10 +41,12 @@ const HIT_FLASH_MS = 110;
 /** Depth of the conveyor floor behind the fighters' feet (world units) */
 const FLOOR_BACK = 34;
 
-export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, covered = false }) => {
+export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, covered = false, rest = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const coveredNow = useRef(covered);
   coveredNow.current = covered;
+  const restNow = useRef(rest);
+  restNow.current = rest;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -168,7 +172,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
       // Behind a menu nobody sees the fight: only the pictures of the next song are made
       if (coveredNow.current && (!engine.isRunning || engine.paused)) {
         setPictureZoom(1);
-        if (flat) prepare.work(engine, layout.scale * dpr, 18);
+        if (flat && !restNow.current) prepare.work(engine, layout.scale * dpr, 10);
         animationFrameId = requestAnimationFrame(frame);
         return;
       }
