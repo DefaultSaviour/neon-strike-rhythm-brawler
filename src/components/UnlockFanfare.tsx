@@ -5,11 +5,12 @@ import type { EnemyMotionStyle } from '../game/enemyMotion';
 import { HeroId, HEROES } from '../game/heroes';
 import { HERO_UNLOCKS, isHeroUnlocked, LifetimeStats, UNLOCK_ORDER } from '../game/heroUnlocks';
 import { fighterTier } from '../game/fighterTier';
-import { getEnemyStyle } from '../game/enemyStyles';
+import { ENEMY_SET_LIST, type EnemySet, getEnemyStyle } from '../game/enemyStyles';
+import { ENEMY_SET_UNLOCKS, isEnemySetUnlocked } from '../game/enemySetUnlocks';
 import { backdropLayerOf, describeUnlock, RunUnlock } from '../game/runUnlocks';
 import { isStanceUnlocked, MINUTES_PER_STANCE } from '../game/stanceUnlocks';
 import { ArcadeScreen, HeroFigure, SlantButton } from './arcade/ui';
-import { EnemyFigure } from './arcade/EnemyFigure';
+import { EnemyFigure, EnemyLineup } from './arcade/EnemyFigure';
 import { BackdropReveal } from './arcade/BackdropReveal';
 import { ShowcaseCounter, showcaseCombo } from './arcade/fighterCarousel';
 import { heardBeat, small, u, UnlockCarousel } from './arcade/UnlockCarousel';
@@ -19,7 +20,7 @@ import { CAST, ORDER as STANCE_ORDER } from './StancesScreen';
 /**
  * The popup after a song that unlocked something, arcade style: one unlock
  * at a time ("1 / 3"), each revealed with a spin.
- * - A fighter or a stance: the Fighters / Stances carousel spins fast, slows
+ * - A fighter, a set of enemies or a stance: its carousel spins fast, slows
  *   and lands on it; then the fighter fights (the combo climbing) or the
  *   enemy moves in the stance.
  * - A backdrop piece: its layer spins alone on a dark stage, lands on the new
@@ -27,8 +28,8 @@ import { CAST, ORDER as STANCE_ORDER } from './StancesScreen';
  * A tap or click anywhere while it's revealing skips to the end (and does
  * nothing else). Equip puts it in use and moves straight on to the next.
  *
- * When a rewarded ad can unlock something more (The Bride while she's
- * locked, else the next stance or backdrop piece), the last card offers it,
+ * When a rewarded ad can unlock something more (the OAPs first,
+ * then The Bride, see adOffer), the last card offers it,
  * revealed the same way: watch an ad and it's unlocked and equipped, or "No
  * thanks". Every offer can also be earned by playing, as CrazyGames
  * requires, and the card says how.
@@ -57,6 +58,7 @@ const FIGHTERS = [...HEROES].sort((a, b) => UNLOCK_ORDER.indexOf(a.id) - UNLOCK_
 /** How it was earned (on an unlock card). */
 function earnedText(u: RunUnlock): string {
   if (u.kind === 'hero') return `${HERO_UNLOCKS[u.id as HeroId]?.label ?? 'Goal reached'}: done!`;
+  if (u.kind === 'enemies') return `${ENEMY_SET_UNLOCKS[u.id as EnemySet]?.label ?? 'Goal reached'}: done!`;
   if (u.kind === 'stance') return `${MINUTES_PER_STANCE} more minutes of play: done!`;
   const milestone = BACKDROP_MILESTONES[BACKDROP_UNLOCK_PATH.indexOf(u.id)];
   return milestone ? `Total score passed ${milestone.toLocaleString()}` : 'Total score milestone passed';
@@ -65,6 +67,7 @@ function earnedText(u: RunUnlock): string {
 /** How to earn the offer without an ad (on the offer card). */
 function earnText(u: RunUnlock, stats: LifetimeStats): string {
   if (u.kind === 'hero') return `Or earn it by playing: ${HERO_UNLOCKS[u.id as HeroId]?.label.toLowerCase() ?? 'keep playing'}.`;
+  if (u.kind === 'enemies') return `Or earn it by playing: ${ENEMY_SET_UNLOCKS[u.id as EnemySet]?.label.toLowerCase() ?? 'keep playing'}.`;
   if (u.kind === 'stance') return `Or earn it by playing: a new stance opens every ${MINUTES_PER_STANCE} minutes.`;
   const toGo = scoreToNextBackdrop(stats);
   if (toGo === 0) return 'Or earn it by playing: it opens after your next song.';
@@ -74,6 +77,7 @@ function earnText(u: RunUnlock, stats: LifetimeStats): string {
 /** What the stamp says as it lands: "New fighter!", "New stance!", "New sky!" */
 function stampText(u: RunUnlock): string {
   if (u.kind === 'hero') return 'New fighter!';
+  if (u.kind === 'enemies') return 'New enemies!';
   if (u.kind === 'stance') return 'New stance!';
   const layer = backdropLayerOf(u.id);
   return `New ${(BACKDROP_LAYERS.find((l) => l.layer === layer)?.label ?? 'backdrop').toLowerCase()}!`;
@@ -97,7 +101,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
   const elapsed = useCallback(() => (performance.now() - startedAt.current) / 1000, []);
   const [phase, setPhase] = useState<RevealPhase>('spin');
   const [spin, setSpin] = useState(0);
-  const ring = card?.u.kind === 'hero' ? FIGHTERS.length : STANCE_ORDER.length;
+  const ring = card?.u.kind === 'hero' ? FIGHTERS.length : card?.u.kind === 'enemies' ? ENEMY_SET_LIST.length : STANCE_ORDER.length;
   const places = spinPlaces(ring);
   const skip = useCallback(() => {
     startedAt.current = Math.min(startedAt.current, performance.now() - revealLength(kind) * 1000);
@@ -184,6 +188,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
   const focus = useMemo(() => {
     if (!card) return 0;
     if (card.u.kind === 'hero') return Math.max(0, FIGHTERS.findIndex((h) => h.id === card.u.id));
+    if (card.u.kind === 'enemies') return Math.max(0, ENEMY_SET_LIST.findIndex((s) => s.id === card.u.id));
     return Math.max(0, STANCE_ORDER.indexOf(card.u.id as EnemyMotionStyle));
   }, [card]);
   if (!card || !info) return null;
@@ -230,14 +235,14 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
           )}
           <UnlockCarousel
             key={step}
-            label={card.u.kind === 'hero' ? 'Fighters' : 'Stances'}
+            label={card.u.kind === 'hero' ? 'Fighters' : card.u.kind === 'enemies' ? 'Enemies' : 'Stances'}
             count={ring}
             focus={focus}
             onMove={() => {}}
             spin={spin}
             still
-            keyAt={(i) => (card.u.kind === 'hero' ? FIGHTERS[i].id : STANCE_ORDER[i])}
-            nameAt={(i) => (card.u.kind === 'hero' ? FIGHTERS[i].label : STANCE_ORDER[i])}
+            keyAt={(i) => (card.u.kind === 'hero' ? FIGHTERS[i].id : card.u.kind === 'enemies' ? ENEMY_SET_LIST[i].id : STANCE_ORDER[i])}
+            nameAt={(i) => (card.u.kind === 'hero' ? FIGHTERS[i].label : card.u.kind === 'enemies' ? ENEMY_SET_LIST[i].label : STANCE_ORDER[i])}
             floorColor={landed ? (card.u.kind === 'hero' ? tier.color : getEnemyStyle(CAST[focus % CAST.length][0], CAST[focus % CAST.length][1]).color) : '#3a3f58'}
             render={(i, inFocus) => {
               if (card.u.kind === 'hero') {
@@ -255,6 +260,10 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
                     style={inFocus && landed ? { filter: `drop-shadow(0 0 ${u(1.4)} ${tier.color}66)` } : undefined}
                   />
                 );
+              }
+              if (card.u.kind === 'enemies') {
+                const set = ENEMY_SET_LIST[i].id;
+                return <EnemyLineup set={set} stance="run" beatNow={heardBeat} inFocus={inFocus && landed} locked={!isThis(set) && !isEnemySetUnlocked(set, stats)} className="w-full h-full" />;
               }
               const id = STANCE_ORDER[i];
               const [b, t] = CAST[i % CAST.length];
@@ -325,7 +334,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
               {info.description}
             </div>
             <div className="font-bold" style={{ fontSize: small, color: card.offer && !offerTaken ? '#9aa3c4' : 'var(--yellow)' }}>
-              {card.offer ? (offerTaken ? 'Unlocked and equipped. Enjoy!' : notice ?? earnText(card.u, stats)) : earnedText(card.u)}
+              {card.offer ? (offerTaken ? (card.u.kind === 'enemies' ? 'Unlocked! They come for you in the next song.' : 'Unlocked and equipped. Enjoy!') : notice ?? earnText(card.u, stats)) : earnedText(card.u)}
             </div>
             <div className="flex arc-in-right" style={{ gap: u(1.6), marginTop: u(0.4), opacity: ready ? 1 : 0.35, transition: 'opacity 0.25s' }}>
               {!card.offer ? (
@@ -336,7 +345,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
                     </SlantButton>
                   ) : (
                     <SlantButton variant="hot" size="sm" hotkey="ENTER" onClick={equip} style={{ padding: `0 ${u(7)}`, fontSize: u(4.2) }}>
-                      Equip
+                      {card.u.kind === 'enemies' ? 'Fight them' : 'Equip'}
                     </SlantButton>
                   )}
                   <SlantButton size="sm" onClick={next} style={{ padding: `0 ${u(6)}` }}>
@@ -355,7 +364,7 @@ export const UnlockFanfare: React.FC<UnlockFanfareProps> = ({ unlocks, offer, of
                     </span>
                     <span className="arc-offer-text">
                       <span>{adBusy ? 'Loading ad…' : 'Unlock now'}</span>
-                      <span className="arc-offer-sub">{adBusy ? 'One moment' : 'Watch an ad · equipped at once'}</span>
+                      <span className="arc-offer-sub">{adBusy ? 'One moment' : card.u.kind === 'enemies' ? 'Watch an ad · fight them next' : 'Watch an ad · equipped at once'}</span>
                     </span>
                   </button>
                   <SlantButton size="sm" onClick={onClose} disabled={adBusy} style={{ padding: `0 ${u(6)}` }}>

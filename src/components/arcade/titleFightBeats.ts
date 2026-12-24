@@ -33,6 +33,23 @@ export function approachSpeed(period: number): number {
   return (SPAWN_DISTANCE - TITLE_HIT_X) / approach;
 }
 
+/**
+ * The fight before there is any sound: a browser keeps the music back until the first tap or key, and the fighter just
+ * stood there. An enemy on every beat of a steady 150 a minute, and now and then one in between, round and round.
+ */
+export const REHEARSAL_PERIOD = 0.4;
+export const REHEARSAL_SEC = 64 * REHEARSAL_PERIOD;
+export const REHEARSAL: BeatNote[] = Array.from({ length: 58 }, (_, i) => i).flatMap((i) => {
+  const at = (beat: number, n: number): BeatNote => ({
+    time: (3 + beat) * REHEARSAL_PERIOD,
+    lane: 'right',
+    enemyType: 'brawler',
+    band: (['sub', 'high', 'bass'] as const)[n % 3],
+    tier: ([1, 2, 1, 3, 2] as const)[n % 5],
+  });
+  return i % 8 === 6 ? [at(i, i), at(i + 0.5, i + 1)] : [at(i, i)];
+});
+
 export interface TitleEnemyLook {
   band: FrequencyBand;
   tier: EnemyTier;

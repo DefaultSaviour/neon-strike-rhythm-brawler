@@ -4,6 +4,7 @@ import type { ScoreComparison } from '../game/records';
 import type { DeathReport } from '../game/timing';
 import { formatSongTime, RunProgress } from '../game/runProgress';
 import type { HeroId } from '../game/heroes';
+import { SHORT_MENU, useMedia } from './useMedia';
 import { RunProgressBar } from './RunProgressBar';
 import { AdOffer, AdOfferButton, ArcadeScreen, SlantButton, useArcadeUnit } from './arcade/ui';
 
@@ -153,6 +154,13 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   const barScale = (unit * 18) / BAR_HEIGHT;
   const best = runProgress?.previousBest ?? null;
   const small = `max(11px, ${u(2.3)})`;
+  // A phone on its side: the grade stands beside the stamp, not under it (the ad button covered it there)
+  const short = useMedia(SHORT_MENU);
+  const mark = (size: number) => (
+    <span className="arc-display" style={{ fontSize: u(size), lineHeight: 0.8, paddingRight: '0.1em', color: '#fff', WebkitTextStroke: `${u(0.3)} ${GRADE_COLORS[grade]}`, textShadow: `0 0 ${u(2)} ${GRADE_COLORS[grade]}` }}>
+      {grade}
+    </span>
+  );
 
   return (
     <ArcadeScreen label="Results">
@@ -187,6 +195,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <div className="arc-display arc-stamp" style={{ fontSize: u(12), color: stampColor, textShadow: `${u(0.6)} ${u(0.6)} 0 #000, ${u(-0.4)} 0 0 var(--cyan)`, transformOrigin: 'left center', ['--tilt' as string]: '-4deg' }}>
             {stamp}
           </div>
+          {short && mark(13)}
           {/* Slams in just after the stamp */}
           {newRecord && (
             <div
@@ -201,10 +210,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           {why}
         </div>
         <div className="flex items-end" style={{ gap: u(2.4), marginTop: u(0.6) }}>
-          <span className="arc-display" style={{ fontSize: u(17), lineHeight: 0.8, paddingRight: '0.1em', color: '#fff', WebkitTextStroke: `${u(0.3)} ${GRADE_COLORS[grade]}`, textShadow: `0 0 ${u(2)} ${GRADE_COLORS[grade]}` }}>
-            {grade}
-          </span>
-          <div className="flex flex-col items-start" style={{ gap: u(0.8), paddingBottom: u(0.4) }}>
+          {!short && mark(17)}
+          <div className={`flex items-start ${short ? '' : 'flex-col'}`} style={{ gap: u(0.8), paddingBottom: u(0.4) }}>
             {firstScore && <span className="arc-tag">FIRST SCORE</span>}
             {boss === 'ko' && <span className="arc-tag" style={{ background: 'var(--pink)', color: '#fff' }}>BOSS K.O.!</span>}
           </div>
@@ -250,7 +257,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               ['Miss', scoreState.missCount, '#2c3250', '#fff'],
             ] as const
           ).map(([label, n, bg, fg]) => (
-            <div key={label} className="flex flex-col items-center justify-center font-black uppercase" style={{ height: u(8.6), background: bg, color: fg, transform: 'skewX(-10deg)', fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.12em' }}>
+            <div key={label} className="flex flex-col items-center justify-center font-black uppercase" style={{ height: `max(29px, ${u(8.6)})`, background: bg, color: fg, transform: 'skewX(-10deg)', fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.12em' }}>
               {label}
               <b className="arc-display" style={{ fontSize: u(4.2), letterSpacing: 0 }}>
                 {n}

@@ -10,11 +10,13 @@ import type { EnemyMotionStyle } from '../../game/enemyMotion';
 import type { BeatNote, SkeletonPose, Track } from '../../types/game';
 import { drawFighter } from '../fighterArt';
 import { drawEnemyArt } from '../enemyArt';
+import { heroStillLoading } from '../heroSprites';
+import { arcadeUnit } from '../useMedia';
 import { drawDebrisList } from '../NeonCanvas';
 import { DEBRIS_GRAVITY, DebrisPiece, DebrisWorld, shatterEnemy, stepDebris } from '../../game/debrisPhysics';
 import { comboBlastPower, extraShardsForCombo } from '../../game/comboFx';
 import { strikeBlend } from './ui';
-import { approachSpeed, firstNoteFrom, TITLE_HIT_X, titleEnemyAt, titleEnemyLook, titleCombo, titleEnemyRange, TitleEnemyState, titleStrike, TitleStrike } from './titleFightBeats';
+import { approachSpeed, firstNoteFrom, REHEARSAL, REHEARSAL_PERIOD, REHEARSAL_SEC, TITLE_HIT_X, titleEnemyAt, titleEnemyLook, titleCombo, titleEnemyRange, TitleEnemyState, titleStrike, TitleStrike } from './titleFightBeats';
 import { frameDue, glowsWhenFast, graphicsLevel, noteFrame, pixelRatio } from '../graphicsLevel';
 
 /**
@@ -28,8 +30,8 @@ import { frameDue, glowsWhenFast, graphicsLevel, noteFrame, pixelRatio } from '.
  * attacks. Each enemy is broken into pieces
  * like in the game (but without the game's white flash), which fall off the
  * bottom and are gone. The enemies move in your chosen stance. With no music
- * (a browser holds the sound until the first tap or key) the fighter just
- * waits in their stance.
+ * (a browser holds the sound until the first tap or key) the fight goes on with
+ * enemies of its own (REHEARSAL).
  *
  * The canvas can be taller than the scene (so pieces flying up aren't cut
  * off): the scene is `sceneHeightU` arcade units tall (see --u), at the
@@ -143,6 +145,7 @@ export const TitleFight: React.FC<{
     let lastSongTime = -Infinity;
     let nextId = 1;
     let lastFrame = performance.now();
+    const began = lastFrame;
     // The move being played: which note set it off, where the fighter was when it began, and how it is played
     let strikeNote = -1;
     let strike: TitleStrike | null = null;
@@ -165,7 +168,7 @@ export const TitleFight: React.FC<{
         canvas.height = Math.round(h * dpr);
       }
       // The arcade unit (--u) in pixels, as in arcade.css
-      const unit = Math.min(window.innerHeight / 100, window.innerWidth * 0.005625);
+      const unit = arcadeUnit(true);
       const sceneH = Math.min(h, sceneHeightU * unit);
       const s = (sceneH * HERO_SHARE) / 150;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -177,12 +180,15 @@ export const TitleFight: React.FC<{
       ctx.scale(s, s);
       const rightEdge = w / s - HERO_X;
 
-      if (chartOf !== track.notes) {
-        chartOf = track.notes;
-        notes = [...track.notes].sort((a, b) => a.time - b.time);
+      const heard = track.notes.length > 0 ? clockRef.current() : null;
+      const chart = heard ? track.notes : REHEARSAL;
+      if (chartOf !== chart) {
+        chartOf = chart;
+        notes = [...chart].sort((a, b) => a.time - b.time);
         lastBroken = null;
       }
-      const music = notes.length > 0 ? clockRef.current() : null;
+      // (nobody to fight with till the fighter's own pictures are there)
+      const music = heard ?? (heroStillLoading(heroId) ? null : { songTime: ((now - began) / 1000) % REHEARSAL_SEC, period: REHEARSAL_PERIOD });
       const songTime = music?.songTime ?? 0;
       const speed = music ? approachSpeed(music.period) : 0;
       const beatPos = music ? songTime / music.period : 0;
@@ -307,11 +313,12 @@ export const TitleFight: React.FC<{
     let raf = 0;
     let drawnAt = -Infinity;
     const loop = (t: number) => {
+      // (asked for first: one frame that fails must not stop the fight for good)
+      raf = requestAnimationFrame(loop);
       if (frameDue(t - drawnAt)) {
         drawnAt = t;
         draw(t);
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

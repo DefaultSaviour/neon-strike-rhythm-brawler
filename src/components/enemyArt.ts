@@ -1,7 +1,8 @@
 import { EnemyTier, FrequencyBand } from '../types/game';
 import { EnemyPose, FLOOR as FLOOR_Y, Point } from '../game/enemyMotion';
 import { BodyJoints, drawNeonBody, neonHead, neonShape } from './neonBody';
-import { getEnemyStyle } from '../game/enemyStyles';
+import { enemyArtName, getEnemyStyle } from '../game/enemyStyles';
+import { heroStillLoading } from './heroSprites';
 import { drawEnemySprite } from './enemySprites';
 
 /**
@@ -479,6 +480,7 @@ export function drawEnemyArt(
   beat: number,
   flash: boolean
 ) {
+  if (heroStillLoading(enemyArtName(band, tier))) return;
   if (pose.upsideDown) {
     // Handstand: draw the body the right way up, then flip the canvas, so the
     // joints land where they really are AND hats / helmets / halos hang

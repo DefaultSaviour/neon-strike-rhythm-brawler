@@ -14,7 +14,7 @@ import { enemyPoseFor } from '../game/customAnimation';
 import { getActiveAnimations } from '../game/animationLibrary';
 import { drawEnemyArt } from './enemyArt';
 import { drawLimpEnemy, drawWholeEnemy, onEnemyHead } from './enemySprites';
-import { drawHeroLoosePart, forgetOthers, SILHOUETTE } from './heroSprites';
+import { drawHeroLoosePart, forgetOthers, heroPicturesAllIn, heroStillLoading, SILHOUETTE } from './heroSprites';
 import { drawBackdropLayers } from './backdropArt';
 import { drawConveyors, drawPit } from './stageArt';
 import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawMeatHooks, drawStrawBurst, drawImpactRipple, drawShotFlash, drawSlashCrescent } from './fighterArt';
@@ -59,7 +59,13 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
         settleLevel();
         // (those looked at in the menus)
         forgetOthers([engine.hero.id, ...enemySetArt(enemySetInUse())]);
-        if (graphicsLevel() === 0) return go();
+        if (graphicsLevel() === 0) {
+          // (only for the drawings of the fighter and the enemies themselves, on a slow line)
+          const who = [engine.hero.id as string, ...enemySetArt(enemySetInUse())];
+          const from = performance.now();
+          const look = () => (who.every(heroPicturesAllIn) || performance.now() - from > 8000 ? go() : void setTimeout(look, 50));
+          return look();
+        }
         waiting?.go();
         waiting = { go, since: performance.now(), asked: false };
       });
@@ -116,7 +122,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
 
     const render = (timestamp: number) => {
       if (!frameDue(timestamp - lastTimestamp)) {
-        animationFrameId = requestAnimationFrame(render);
+        animationFrameId = requestAnimationFrame(frame);
         return;
       }
       const began = performance.now();
@@ -152,7 +158,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
         // (a picture that never comes must not keep the song waiting)
         if (prepare.share() < 1 && performance.now() - waiting.since < 20000) {
           drawGettingReady(ctx, dpr, width, height, prepare.share());
-          animationFrameId = requestAnimationFrame(render);
+          animationFrameId = requestAnimationFrame(frame);
           return;
         }
         waiting.go();
@@ -163,7 +169,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
       if (coveredNow.current && (!engine.isRunning || engine.paused)) {
         setPictureZoom(1);
         if (flat) prepare.work(engine, layout.scale * dpr, 18);
-        animationFrameId = requestAnimationFrame(render);
+        animationFrameId = requestAnimationFrame(frame);
         return;
       }
 
@@ -279,10 +285,21 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, cover
       if (readout) readout(ctx, height, timestamp, performance.now() - began, `level ${level}, ${canvas.width}x${canvas.height}, ${engine.debris.length} pieces`, engine.songTime);
 
       if (import.meta.env.DEV) (window as unknown as { __codes?: number[][] }).__codes?.push([began, performance.now() - began]);
-      animationFrameId = requestAnimationFrame(render);
+      animationFrameId = requestAnimationFrame(frame);
     };
 
-    animationFrameId = requestAnimationFrame(render);
+    // A frame that fails must not stop the song for good (with the music still playing): start the next one clean
+    let failed = 0;
+    const frame = (timestamp: number) => {
+      try {
+        render(timestamp);
+      } catch (error) {
+        if (failed++ < 3) console.error(error);
+        resize();
+        animationFrameId = requestAnimationFrame(frame);
+      }
+    };
+    animationFrameId = requestAnimationFrame(frame);
 
     return () => {
       window.removeEventListener('resize', resize);
@@ -577,6 +594,8 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
 
   const smoke: DebrisPiece[] = [];
   for (const p of pieces) {
+    // (its pictures are still on the way: no sticks in their place)
+    if (heroStillLoading(p.art?.who ?? p.body?.who)) continue;
     if (p.role === 'smoke') {
       smoke.push(p);
       continue;

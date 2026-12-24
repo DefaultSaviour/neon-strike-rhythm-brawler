@@ -1,3 +1,4 @@
+import { arcadeUnit } from '../useMedia';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { HeroId, HEROES } from '../../game/heroes';
 import { fighterTier } from '../../game/fighterTier';
@@ -228,6 +229,8 @@ const SWITCH_SLANT = 'polygon(calc(var(--u) * 2) 0, 100% 0, calc(100% - calc(var
 export function ArcadeSwitch<T extends string>({ label, options, value, onChange }: { label: string; options: Array<{ id: T; label: string }>; value: T; onChange: (id: T) => void }) {
   const index = Math.max(0, options.findIndex((o) => o.id === value));
   const share = 100 / options.length;
+  // (four words side by side in a third of a small phone)
+  const tight = options.length > 3 && window.matchMedia('(max-width: 700px)').matches;
   return (
     <div role="radiogroup" aria-label={label} className="relative grid" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)`, height: `calc(var(--u) * 9)`, minHeight: 44, background: '#0b0b14', clipPath: SWITCH_SLANT }}>
       <span
@@ -243,7 +246,7 @@ export function ArcadeSwitch<T extends string>({ label, options, value, onChange
           aria-checked={i === index}
           onClick={() => onChange(o.id)}
           className="relative arc-display whitespace-nowrap cursor-pointer"
-          style={{ fontSize: 'max(11px, calc(var(--u) * 3.4))', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.8)' }}
+          style={{ fontSize: tight ? 'max(11px, calc(var(--u) * 2.9))' : 'max(11px, calc(var(--u) * 3.4))', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.8)' }}
         >
           {o.label}
         </button>
@@ -371,8 +374,8 @@ export const HeroFigure: React.FC<{
 
 /** The arcade unit (--u) in pixels, kept up to date as the window changes (for scaling canvases to fit). */
 export function useArcadeUnit(): number {
-  const read = () => Math.min(window.innerHeight / 100, window.innerWidth * 0.005625);
-  const [unit, setUnit] = React.useState(read);
+  const read = arcadeUnit;
+  const [unit, setUnit] = React.useState(() => read());
   useEffect(() => {
     const onResize = () => setUnit(read());
     window.addEventListener('resize', onResize);

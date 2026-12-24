@@ -68,7 +68,15 @@ describe('the set of enemies', () => {
     expect(enemyArtName('sub', 1)).toBe('titan');
   });
 
+  const earned = () => (store.neon_strike_lifetime_v1 = JSON.stringify({ songsCleared: 10, enemiesDefeated: 1000 }));
+
+  it('stays the machines while the picked set is locked', () => {
+    start().saveSettings({ enemySet: 'oaps' });
+    expect(enemySetInUse()).toBe('machines');
+  });
+
   it('is played at once when picked, and again the next time the game starts', () => {
+    earned();
     start().saveSettings({ enemySet: 'oaps' });
     expect(enemyArtName('sub', 1)).toBe('granny');
     setEnemySet('machines');
@@ -82,8 +90,9 @@ describe('the set of enemies', () => {
     expect(enemySetInUse()).toBe('machines');
   });
 
-  it('is new until looked at, for a player from before the sets, but not for a new player', () => {
+  it('is new once earned, until looked at', () => {
     expect(start().unseenUnlocks().enemies).toEqual([]);
+    earned();
     store.neon_strike_seen_unlocks_v1 = JSON.stringify(['hero:striker']);
     const engine = start();
     expect(engine.unseenUnlocks().enemies).toEqual(['oaps', 'pirates', 'ninjas']);

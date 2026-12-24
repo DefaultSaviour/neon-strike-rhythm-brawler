@@ -14,9 +14,10 @@ import { IDLE_POSE, getOrientedPose, orientEffectOnly, getMoveForCombo } from '.
 import { DEFAULT_HERO, getHero, HeroDefinition, HeroId, HEROES } from './heroes';
 import { RunUnlock, unlocksBetween } from './runUnlocks';
 import { accuracyPercent, addRun, HERO_UNLOCKS, isHeroUnlocked, LifetimeStats, loadStats, newlyUnlocked, saveStats, withAdHero } from './heroUnlocks';
+import { enemySetToPlay, isEnemySetUnlocked, withAdEnemySet } from './enemySetUnlocks';
 import { isStanceUnlocked, nextStance } from './stanceUnlocks';
 import { audioEngine } from '../audio/audioEngine';
-import { DEFAULT_ENEMY_SET, ENEMY_SET_LIST, enemyArtName, enemySetFromAddress, getEnemyStyle, isEnemySet, resolveBandTier, setEnemySet } from './enemyStyles';
+import { DEFAULT_ENEMY_SET, ENEMY_SET_LIST, type EnemySet, enemyArtName, enemySetFromAddress, getEnemyStyle, isEnemySet, resolveBandTier, setEnemySet } from './enemyStyles';
 import { BREACH_LATE_SEC, DeathReport, explainDeath, judgeOffset, pickTarget, PressRecord, suggestLatencyOffsetMs } from './timing';
 import { burstOrb, DEBRIS_GRAVITY, DebrisPiece, DebrisWorld, shatterEnemy, stepDebris, trimDebris } from './debrisPhysics';
 import { BeatGrid, beatPosition, beatPulse, gridForNotes } from '../audio/beatGrid';
@@ -237,7 +238,7 @@ export class GameEngine {
     // Dev builds only: open the game with ?unlockAll to try every hero. Not saved, and
     // stripped from the published build (import.meta.env.DEV is false there).
     if (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('unlockAll')) {
-      this.lifetimeStats = { enemiesDefeated: 1e9, perfects: 1e9, bestCombo: 1e9, songsCleared: 1e9, playSeconds: 1e9, adUnlocks: 0, heroAds: 1e9, adHeroes: 0, totalScore: 1e9, backdropAds: 0, backdropsUnlocked: 1e9, okHits: 1e9, bestClearAccuracy: 100, flawlessClears: 1e9, mostMissesCleared: 1e9, songsDied: 1e9, songsQuit: 1e9, bestOkStreak: 1e9 };
+      this.lifetimeStats = { enemiesDefeated: 1e9, perfects: 1e9, bestCombo: 1e9, songsCleared: 1e9, playSeconds: 1e9, adUnlocks: 0, heroAds: 1e9, adHeroes: 0, adEnemies: 0, totalScore: 1e9, backdropAds: 0, backdropsUnlocked: 1e9, okHits: 1e9, bestClearAccuracy: 100, flawlessClears: 1e9, mostMissesCleared: 1e9, songsDied: 1e9, songsQuit: 1e9, bestOkStreak: 1e9 };
       this.devUnlockAll = true;
     }
     this.loadSettings();
@@ -270,7 +271,7 @@ export class GameEngine {
       ...ENEMY_MOTION_STYLES.filter((m) => this.isStanceUnlocked(m.id)).map((m) => unlockKey('stance', m.id)),
       ...BACKDROP_ITEMS.filter((b) => this.isBackdropUnlocked(b.id)).map((b) => unlockKey('backdrop', b.id)),
       // (the set every game starts with is nothing new)
-      ...ENEMY_SET_LIST.filter((s) => s.id !== DEFAULT_ENEMY_SET).map((s) => unlockKey('enemies', s.id)),
+      ...ENEMY_SET_LIST.filter((s) => s.id !== DEFAULT_ENEMY_SET && this.isEnemySetUnlocked(s.id)).map((s) => unlockKey('enemies', s.id)),
     ];
   }
 
@@ -387,7 +388,20 @@ export class GameEngine {
   public unlockWithAd(offer: RunUnlock): boolean {
     if (offer.kind === 'hero') return this.unlockHeroWithAd(offer.id as HeroId);
     if (offer.kind === 'stance') return this.unlockStanceWithAd() === offer.id;
+    if (offer.kind === 'enemies') return this.unlockEnemySetWithAd(offer.id as EnemySet);
     return this.unlockBackdropWithAd()?.id === offer.id;
+  }
+
+  public isEnemySetUnlocked(id: EnemySet): boolean {
+    return isEnemySetUnlocked(id, this.lifetimeStats);
+  }
+
+  /** The player watched a rewarded ad for this set of enemies: open it now. Returns false if it was already open. */
+  public unlockEnemySetWithAd(id: EnemySet): boolean {
+    if (this.isEnemySetUnlocked(id)) return false;
+    this.lifetimeStats = withAdEnemySet(this.lifetimeStats, id);
+    if (!this.devUnlockAll) saveStats(safeStorage(), this.lifetimeStats);
+    return true;
   }
 
   /**
@@ -467,12 +481,12 @@ export class GameEngine {
         audioEngine.setVolume(this.settings.volume, this.settings.sfxVolume);
       }
     } catch {}
-    setEnemySet(enemySetFromAddress() ?? this.settings.enemySet ?? DEFAULT_ENEMY_SET);
+    setEnemySet(enemySetFromAddress() ?? enemySetToPlay(this.settings.enemySet, this.lifetimeStats));
   }
 
   public saveSettings(newSettings: Partial<AudioSettings>) {
     this.settings = { ...this.settings, ...newSettings };
-    if (newSettings.enemySet) setEnemySet(newSettings.enemySet);
+    if (newSettings.enemySet) setEnemySet(enemySetToPlay(newSettings.enemySet, this.lifetimeStats));
     try {
       progressStore()?.setItem('neon_strike_settings', JSON.stringify(this.settings));
       audioEngine.setVolume(this.settings.volume, this.settings.sfxVolume);

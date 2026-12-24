@@ -110,7 +110,7 @@
 .arc-pause .arc-screen { --pause-w: min(40%, calc(var(--u) * 64)); overflow: visible; }
 /* (as SHORT_MENU in useMedia.ts: Restart and Quit sit side by side there) */
 @media (max-height: 400px), (max-width: 533px) {
-  .arc-pause .arc-screen { --pause-w: min(52%, calc(var(--u) * 90)); }
+  .arc-pause .arc-screen { --pause-w: min(48%, calc(var(--u) * 80)); }
 }
 /* The pause screen's slanted panel, with a pink edge along its slant */
 .arc-pause-panel, .arc-pause-edge {
@@ -179,6 +179,32 @@
   font-family: Outfit, sans-serif;
   font-size: calc(var(--u) * 3);
 }
+
+/*
+ * A phone on its side (as SHORT_MENU in useMedia.ts): these screens have a layout of their own there, 80 units tall and
+ * not 100, so everything on them is a quarter bigger.
+ */
+@media (max-height: 400px), (max-width: 533px) {
+  .arc-screen.is-roomy { --u: min(var(--tall) / 80, 0.63vw); }
+  /* (the results and the unlock popup keep their layout: only the words on their buttons are bigger) */
+  .arc-screen:not(.is-roomy) .arc-btn:not(.is-lg, .is-hot, .is-offer) { font-size: max(15px, calc(var(--u) * 4.6)) !important; }
+}
+/* A big square button with a picture over its name (the title's menu on a phone) */
+.arc-btn.is-tile {
+  flex-direction: column;
+  gap: calc(var(--u) * 1.2);
+  height: max(52px, calc(var(--u) * 15));
+  padding: 0 calc(var(--u) * 1.5);
+  font-size: max(12px, calc(var(--u) * 3.6));
+}
+.arc-btn.is-tile .arc-badge { position: absolute; top: calc(var(--u) * 1.2); right: calc(var(--u) * 3); }
+/* The words about an unlock beside it, not under it (a phone): on a dark slab, so the stripes don't run through them */
+.arc-side-info {
+  padding: calc(var(--u) * 2) calc(var(--u) * 3.4) calc(var(--u) * 2.4) calc(var(--u) * 4.4);
+  background: rgba(12, 12, 20, 0.94);
+  clip-path: polygon(calc(var(--u) * 3) 0, 100% 0, calc(100% - var(--u) * 3) 100%, 0 100%);
+}
+.arc-side-info .arc-btn { width: 100%; height: max(48px, calc(var(--u) * 13)); font-size: calc(var(--u) * 5.4); }
 
 /* The hatching and halftone behind every arcade screen */
 .arc-bg {

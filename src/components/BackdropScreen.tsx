@@ -5,7 +5,8 @@ import { shortNumber } from '../game/records';
 import { BackdropCanvas } from './BackdropCanvas';
 import { ArcadeScreen, ArcadeSwitch, SlantButton } from './arcade/ui';
 import { releaseSteps, wrapIndex } from './arcade/fighterCarousel';
-import { GoalBar, InfoName, InfoTags, u, UnlockFooter, UnlockHeader, UnlockInfo, useSeenAfterLook } from './arcade/UnlockCarousel';
+import { BESIDE, GoalBar, InfoName, InfoTags, u, UnlockFooter, UnlockHeader, UnlockInfo, useSeenAfterLook } from './arcade/UnlockCarousel';
+import { arcadeUnit, SHORT_MENU, useMedia } from './useMedia';
 
 /**
  * The Backdrops tab of Unlocks, arcade style (the user's pick of two
@@ -122,7 +123,7 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
     if (e.button !== 0) return;
     const x0 = e.clientX;
     const t0 = performance.now();
-    const stepPx = 30 * Math.min(window.innerHeight / 100, window.innerWidth * 0.005625);
+    const stepPx = 30 * arcadeUnit(true);
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -133,6 +134,7 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
     window.addEventListener('pointercancel', up);
   };
 
+  const short = useMedia(SHORT_MENU);
   const next = nextBackdrop(stats);
   const toGo = scoreToNextBackdrop(stats);
   const goal = backdropGoalScore(piece.id, stats);
@@ -142,7 +144,7 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
   const preview = useMemo(() => ({ ...selected, [layer]: piece.id }), [selected, layer, piece.id]);
 
   return (
-    <ArcadeScreen label="Backdrops" stripes="flat">
+    <ArcadeScreen label="Backdrops" stripes="flat" className="is-roomy">
       <UnlockHeader
         title="Backdrops"
         onClose={onClose}
@@ -152,7 +154,7 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
       />
 
       {/* Which layer */}
-      <div className="absolute arc-in-left" style={{ left: 0, right: 0, marginInline: 'auto', top: u(17), width: `min(100% - ${u(36)}, ${u(112)})`, animationDelay: '0.06s' }}>
+      <div className="absolute arc-in-left" style={short ? { left: u(5), width: `calc(${BESIDE} - ${u(8)})`, top: u(18), animationDelay: '0.06s' } : { left: 0, right: 0, marginInline: 'auto', top: u(17), width: `min(100% - ${u(36)}, ${u(112)})`, animationDelay: '0.06s' }}>
         <ArcadeSwitch label="Layer" options={LAYER_OPTIONS} value={layer} onChange={setLayer} />
       </div>
 
@@ -164,7 +166,7 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
         aria-label={`${BACKDROP_LAYERS.find((l) => l.layer === layer)!.label} pieces`}
         onPointerDown={onPointerDown}
         // Never wider than 150 units, so a very wide screen doesn't stretch it into a thin strip
-        style={{ left: 0, right: 0, marginInline: 'auto', width: `min(100% - ${u(38)}, ${u(150)})`, top: u(29), height: u(35), clipPath: SLANT, background: `linear-gradient(to top, var(--pink) ${u(0.9)}, #000 ${u(0.9)})`, paddingBottom: u(0.9), touchAction: 'none', cursor: 'grab', animationDelay: '0.1s' }}
+        style={{ ...(short ? { left: u(5), width: `calc(${BESIDE} - ${u(8)})`, top: `calc(${u(20)} + max(44px, ${u(9)}))`, bottom: u(5) } : { left: 0, right: 0, marginInline: 'auto', width: `min(100% - ${u(38)}, ${u(150)})`, top: u(29), height: u(35) }), clipPath: SLANT, background: `linear-gradient(to top, var(--pink) ${u(0.9)}, #000 ${u(0.9)})`, paddingBottom: u(0.9), touchAction: 'none', cursor: 'grab', animationDelay: '0.1s' }}
       >
         <div key={layer + piece.id} className={`absolute inset-0 ${dir > 0 ? 'arc-in-right' : 'arc-in-left'}`} style={{ bottom: u(0.9), animationDuration: '0.28s' }}>
           <BackdropCanvas pieces={preview} animated stage className="w-full h-full block" />
@@ -193,12 +195,12 @@ export const BackdropScreen: React.FC<BackdropScreenProps> = ({ stats, selected,
         </div>
       </div>
       {/* Beside the stage (at the screen's edges, until the stage stops growing) */}
-      <div className="absolute z-20 arc-in-left" style={{ left: `max(${u(4)}, 50% - ${u(90)})`, top: u(41), animationDelay: '0.12s' }}>
+      <div className="absolute z-20 arc-in-left" style={{ left: short ? u(3) : `max(${u(4)}, 50% - ${u(90)})`, top: u(short ? 48 : 41), animationDelay: '0.12s' }}>
         <SlantButton onClick={() => move(-1)} aria-label="Previous piece" style={{ width: u(12), padding: 0 }}>
           ‹
         </SlantButton>
       </div>
-      <div className="absolute z-20 arc-in-right" style={{ right: `max(${u(4)}, 50% - ${u(90)})`, top: u(41), animationDelay: '0.12s' }}>
+      <div className="absolute z-20 arc-in-right" style={{ right: short ? `calc(100% - ${BESIDE} + ${u(1)})` : `max(${u(4)}, 50% - ${u(90)})`, top: u(short ? 48 : 41), animationDelay: '0.12s' }}>
         <SlantButton onClick={() => move(1)} aria-label="Next piece" style={{ width: u(12), padding: 0 }}>
           ›
         </SlantButton>

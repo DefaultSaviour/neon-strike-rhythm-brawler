@@ -33,6 +33,8 @@ export interface LifetimeStats {
   heroAds: number;
   /** Other heroes opened early by the after-song ad offer: one bit per hero, see AD_HERO_BITS */
   adHeroes: number;
+  /** Sets of enemies opened early by a rewarded ad: one bit per set (see enemySetUnlocks) */
+  adEnemies: number;
   /** Every song's score added together (the Records screen's Total Score); also unlocks backdrops */
   totalScore: number;
   /** Backdrop pieces unlocked early by watching a rewarded ad (see backdrops) */
@@ -55,7 +57,7 @@ export interface LifetimeStats {
   bestOkStreak: number;
 }
 
-export const EMPTY_STATS: LifetimeStats = { enemiesDefeated: 0, perfects: 0, bestCombo: 0, songsCleared: 0, playSeconds: 0, adUnlocks: 0, heroAds: 0, adHeroes: 0, totalScore: 0, backdropAds: 0, backdropsUnlocked: 0, okHits: 0, bestClearAccuracy: 0, flawlessClears: 0, mostMissesCleared: 0, songsDied: 0, songsQuit: 0, bestOkStreak: 0 };
+export const EMPTY_STATS: LifetimeStats = { enemiesDefeated: 0, perfects: 0, bestCombo: 0, songsCleared: 0, playSeconds: 0, adUnlocks: 0, heroAds: 0, adHeroes: 0, adEnemies: 0, totalScore: 0, backdropAds: 0, backdropsUnlocked: 0, okHits: 0, bestClearAccuracy: 0, flawlessClears: 0, mostMissesCleared: 0, songsDied: 0, songsQuit: 0, bestOkStreak: 0 };
 
 /**
  * A song's accuracy, 0-100: PERFECT counts 100, GOOD 70, OK 40, a miss 0
@@ -189,6 +191,7 @@ export function addRun(stats: LifetimeStats, run: RunResult): LifetimeStats {
     adUnlocks: stats.adUnlocks,
     heroAds: stats.heroAds,
     adHeroes: stats.adHeroes,
+    adEnemies: stats.adEnemies,
     totalScore: stats.totalScore + Math.max(0, run.score),
     backdropAds: stats.backdropAds,
     backdropsUnlocked: backdropsAfterRun(stats.backdropsUnlocked, stats.totalScore + Math.max(0, run.score)),
@@ -226,6 +229,7 @@ export function loadStats(store: Pick<Storage, 'getItem'> | undefined): Lifetime
       adUnlocks: num(parsed.adUnlocks),
       heroAds: num(parsed.heroAds),
       adHeroes: Math.floor(num(parsed.adHeroes)),
+      adEnemies: Math.floor(num(parsed.adEnemies)),
       totalScore: num(parsed.totalScore),
       backdropAds: num(parsed.backdropAds),
       // Saves from before this count existed keep every piece their score had opened
