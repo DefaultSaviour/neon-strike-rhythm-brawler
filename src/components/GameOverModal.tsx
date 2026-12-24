@@ -201,7 +201,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           {why}
         </div>
         <div className="flex items-end" style={{ gap: u(2.4), marginTop: u(0.6) }}>
-          <span className="arc-display" style={{ fontSize: u(17), lineHeight: 0.8, color: '#fff', WebkitTextStroke: `${u(0.3)} ${GRADE_COLORS[grade]}`, textShadow: `0 0 ${u(2)} ${GRADE_COLORS[grade]}` }}>
+          <span className="arc-display" style={{ fontSize: u(17), lineHeight: 0.8, paddingRight: '0.1em', color: '#fff', WebkitTextStroke: `${u(0.3)} ${GRADE_COLORS[grade]}`, textShadow: `0 0 ${u(2)} ${GRADE_COLORS[grade]}` }}>
             {grade}
           </span>
           <div className="flex flex-col items-start" style={{ gap: u(0.8), paddingBottom: u(0.4) }}>

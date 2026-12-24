@@ -9,6 +9,7 @@ import { HUD } from './components/HUD';
 import { SongSelectScreen } from './components/SongSelectScreen';
 import { AnimationStudio } from './components/AnimationStudio';
 import { PauseScreen } from './components/PauseScreen';
+import { fullScreenOnPhone, noFullScreenOnCrazyGames } from './platform/fullScreen';
 import { GameOverModal } from './components/GameOverModal';
 import { StartChoice, StartScreen } from './components/StartScreen';
 import { UnlocksScreen } from './components/UnlocksScreen';
@@ -339,6 +340,20 @@ export default function App() {
     };
   }, []);
 
+  // Out of full screen in the middle of a song (Esc, or the phone's back button): pause, or the fight goes on while
+  // the browser's bars come back
+  useEffect(() => {
+    void noFullScreenOnCrazyGames();
+    const left = () => {
+      if (!document.fullscreenElement && gameStatusRef.current === 'PLAYING') {
+        engine.pause();
+        setGameStatus('PAUSED');
+      }
+    };
+    document.addEventListener('fullscreenchange', left);
+    return () => document.removeEventListener('fullscreenchange', left);
+  }, [engine]);
+
   /**
    * Play a rewarded ad (the game is muted while it plays) and hand out the
    * reward only if it was watched to the end. If ads can't play here at all,
@@ -393,6 +408,7 @@ export default function App() {
   }, [menuNotice]);
 
   const handleStartChoice = useCallback((choice: StartChoice) => {
+    if (choice === 'newGame') fullScreenOnPhone();
     // A brand-new player goes straight into a song with one click (CrazyGames asks for this):
     // the easiest one, as practice, so getting hit doesn't end it straight away (see firstSong).
     // After that, New Game opens the song list.

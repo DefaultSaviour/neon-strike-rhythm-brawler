@@ -5,7 +5,7 @@ import { getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
 import { audioEngine } from '../audio/audioEngine';
 import { beatPosition, beatPulse } from '../audio/beatGrid';
 import { BOSS_LOOKS, BOSS_SCALE, bossFigures, bossName, BossLook, fistPath, LOB_START_LIFT, shadowFistShown, WINDUP_BEATS } from '../game/boss';
-import { ArenaLayout, computeArenaLayout, FIGHTER_HEIGHT, FLOOR_Y } from '../game/layout';
+import { ArenaLayout, computeArenaLayout, FIGHTER_HEIGHT, FLOOR_Y, isShortFight } from '../game/layout';
 import { HIT_WINDOWS } from '../game/timing';
 import { HIT_LOG_FADE_SECONDS, HIT_LOG_SECONDS, hitLogArea, HitLogEntry, HudBox, JUDGEMENT_COLORS } from '../game/hitLog';
 import { Enemy } from '../types/game';
@@ -237,10 +237,11 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       if (!flat) drawBossBar(ctx, engine, width, height);
       else if (engine.boss && !engine.boss.ko) {
         const high = Math.max(60, height * 0.2);
+        const top = isShortFight(width, height) ? BOSS_BAR_TOP - 6 : height - high;
         const { plan, ragedAt, shownHp, shownSideHp } = engine.boss;
         const visible = bossFigures(plan, engine.songTime, engine.fistFlight)[0].visible;
         const state = [plan.kind, !!ragedAt, Math.round(shownHp), Math.round(shownSideHp.left), Math.round(shownSideHp.right), visible, width, height, dpr].join();
-        bossBar(ctx, state, { x: width * 0.2, y: height - high, w: width * 0.6, h: high }, dpr, (g) => drawBossBar(g, engine, width, height));
+        bossBar(ctx, state, { x: width * 0.2, y: top, w: width * 0.6, h: high }, dpr, (g) => drawBossBar(g, engine, width, height));
       }
       if (engine.hitLog.length > 0) {
         // Up from the horizon, and never down among the fighters' and enemies' heads
@@ -1551,6 +1552,9 @@ function slantPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+/** Where the boss's name starts on a phone on its side (px): just under the HUD's one line of buttons */
+const BOSS_BAR_TOP = 56;
+
 /**
  * The boss's name and health along the bottom of the screen (clear of the HUD
  * at the top), fighting-game style: a slanted bar in the boss's colour with a
@@ -1566,10 +1570,13 @@ function drawBossBar(ctx: CanvasRenderingContext2D, engine: GameEngine, width: n
 
   const u = Math.min(height / 100, width * 0.005625);
   const now = performance.now();
-  const w = Math.min(84 * u, width * 0.46);
+  // On a phone on its side it goes at the top, in the free middle under the line of buttons: at the bottom the
+  // fighters' feet are in the way there. Everywhere else it sits along the bottom.
+  const short = isShortFight(width, height);
+  const w = Math.min(84 * u, width * (short ? 0.28 : 0.46));
   const left = (width - w) / 2;
   const barH = Math.max(10, 3.2 * u);
-  const y = height - Math.max(12, 3.6 * u) - barH;
+  const y = short ? BOSS_BAR_TOP + Math.max(14, 4.2 * u) + Math.max(5, 1.6 * u) : height - Math.max(12, 3.6 * u) - barH;
   const cut = barH * 0.8;
   // (on a slow device each look of the bar is a picture of its own: no white blink for every blow)
   const recentlyHurt = now - boss.hurtAt < 90 && graphicsLevel() === 0;

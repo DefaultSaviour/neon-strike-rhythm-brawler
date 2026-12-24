@@ -41,7 +41,7 @@ export const UnlockTabs: React.FC<{
             aria-selected={i === index}
             onClick={() => onTab(t.id)}
             className="relative flex items-center justify-center arc-display whitespace-nowrap cursor-pointer"
-            style={{ gap: 'calc(var(--u) * 0.5)', fontSize: 'calc(var(--u) * 3)', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 calc(var(--u) * 0.4)' }}
+            style={{ gap: 'calc(var(--u) * 0.5)', fontSize: 'max(11px, calc(var(--u) * 3))', color: i === index ? '#000' : '#8d95b3', transition: 'color 0.18s', background: 'none', border: 0, padding: '0 max(4px, calc(var(--u) * 0.4))' }}
           >
             {t.label}
             {/* New unlocks not yet seen, as a pink chip beside the label (a corner bubble would be cut off by the slant) */}

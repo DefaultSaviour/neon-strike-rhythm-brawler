@@ -148,7 +148,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
         <div className="absolute font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ left: u(5), top: u(3), fontSize: `max(11px, ${u(2.3)})` }}>
           FIGHTER {unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
         </div>
-        <div className="absolute arc-display arc-skew whitespace-nowrap" style={{ left: u(5), top: u(7), fontSize: u(6), maxWidth: '86%' }}>
+        <div className="absolute arc-display arc-skew whitespace-nowrap" style={{ left: u(5), top: `max(${u(7)}, calc(${u(3)} + 18px))`, fontSize: u(6), maxWidth: '86%' }}>
           {heroLabel}
         </div>
         {unlockedHeroes.length > 1 && (
@@ -242,7 +242,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
                   ))}
                 </span>
               )}
-              <span className="font-mono font-extrabold shrink-0 text-right max-[700px]:hidden" style={{ fontSize: `max(11px, ${u(2.1)})`, width: u(11), color: sel ? '#000' : 'var(--muted)' }}>
+              <span className="font-mono font-extrabold shrink-0 text-right whitespace-nowrap max-[700px]:hidden" style={{ fontSize: `max(11px, ${u(2.1)})`, width: `max(52px, ${u(11)})`, color: sel ? '#000' : 'var(--muted)' }}>
                 {Math.round(t.bpm)} BPM
               </span>
               <span className="arc-display shrink-0 text-center" style={{ fontSize: u(4.2), width: u(7), color: best ? (sel ? 'var(--pink)' : '#fff') : sel ? '#9a9cab' : '#3c4363' }}>

@@ -4,6 +4,7 @@ import { audioEngine } from '../audio/audioEngine';
 import { ArcadeScreen, ArcadeSwitch, SlantButton } from './arcade/ui';
 import { snapValue, stepValue, valueAt } from './arcade/optionsControls';
 import { dragAlong, PipMeter } from './arcade/PipMeter';
+import { SHORT_MENU, useMedia } from './useMedia';
 
 /**
  * The Options screen, arcade style, all on one screen (no scrolling, even on
@@ -12,6 +13,8 @@ import { dragAlong, PipMeter } from './arcade/PipMeter';
  * choices are switches with a sliding yellow block, and the timing offset
  * has − / + buttons (hold to keep going). The title music keeps playing, so
  * you hear the volume change as you go, and changing the hit sound plays it.
+ * A short screen has room for two rows only: sound over the game's feel, three
+ * cards each.
  *
  * Keys: Up / Down pick a setting, Left / Right change it, Escape goes back.
  * (One-button mode is the switch on the title screen.)
@@ -130,6 +133,7 @@ export const OptionsScreen: React.FC<{
   onClose: () => void;
 }> = ({ settings, onUpdateSettings, onClose }) => {
   const [selected, setSelected] = useState(0);
+  const short = useMedia(SHORT_MENU);
   const lastTone = useRef(0);
 
   // Let you hear what you picked: a hit sound, or the tone at its new volume (not too often while dragging)
@@ -270,8 +274,8 @@ export const OptionsScreen: React.FC<{
   };
 
   const column = (title: string, color: string, settingsList: Setting[], offset: number) => (
-    <section className="flex flex-col min-w-0" style={{ gap: u(1.4) }} aria-label={title}>
-      <div className="font-black tracking-[0.25em]" style={{ fontSize: small, color, paddingLeft: u(1) }}>
+    <section className={short ? 'grid grid-cols-3 min-w-0' : 'flex flex-col min-w-0'} style={{ gap: u(1.4) }} aria-label={title}>
+      <div className={`font-black tracking-[0.25em] ${short ? 'hidden' : ''}`} style={{ fontSize: small, color, paddingLeft: u(1) }}>
         {title.toUpperCase()}
       </div>
       {settingsList.map((s, i) => card(s, offset + i))}
@@ -293,7 +297,7 @@ export const OptionsScreen: React.FC<{
       {/* The settings: sound on the left, the game's feel on the right */}
       <div
         className="absolute grid"
-        style={{ top: u(16.5), left: '50%', transform: 'translateX(-50%)', width: `min(calc(100% - ${u(10)}), ${u(168)})`, gridTemplateColumns: '1fr 1fr', gap: `0 ${u(3)}` }}
+        style={{ top: short ? `max(${u(19)}, 58px)` : u(16.5), left: '50%', transform: 'translateX(-50%)', width: short ? `calc(100% - ${u(10)})` : `min(calc(100% - ${u(10)}), ${u(168)})`, gridTemplateColumns: short ? '1fr' : '1fr 1fr', gap: short ? u(3) : `0 ${u(3)}` }}
       >
         {column('Sound', 'var(--pink)', sound, 0)}
         {column('Game', 'var(--cyan)', feel, sound.length)}
@@ -302,7 +306,7 @@ export const OptionsScreen: React.FC<{
       {/* What the picked setting does */}
       <div
         className="absolute flex items-end justify-between"
-        style={{ left: '50%', transform: 'translateX(-50%)', width: `min(calc(100% - ${u(10)}), ${u(168)})`, bottom: u(3.5), gap: u(4) }}
+        style={{ left: '50%', transform: 'translateX(-50%)', width: short ? `calc(100% - ${u(10)})` : `min(calc(100% - ${u(10)}), ${u(168)})`, bottom: u(3.5), gap: u(4) }}
       >
         <div role="status" className="font-bold text-[#ffc2d6] line-clamp-2" style={{ fontSize: `max(11px, ${u(2.6)})`, lineHeight: 1.3, paddingLeft: u(1) }}>
           {current.hint}

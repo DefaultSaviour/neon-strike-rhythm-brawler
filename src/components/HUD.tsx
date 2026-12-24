@@ -6,6 +6,7 @@ import { Pause, RotateCcw, Music } from 'lucide-react';
 import { FitText } from './arcade/ui';
 import { fighterTier } from '../game/fighterTier';
 import { graphicsLevel } from './graphicsLevel';
+import { ONE_LINE_HUD, SHORT_FIGHT_SCREEN, useMedia } from './useMedia';
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -18,6 +19,8 @@ const u = (n: number) => `calc(var(--u) * ${n})`;
  *   where these three blocks sit to keep the hit lists clear of them, and on
  *   a phone on its side it puts the lists in the gaps between them.
  * - Bottom: the tap zones for touch screens, with faint key hints.
+ * On a short screen (a phone on its side) the bars go on one line and use the
+ * whole width, the middle stays free for the fight, and the hints go.
  */
 
 interface HUDProps {
@@ -124,7 +127,122 @@ export const HUD: React.FC<HUDProps> = ({
     setTimeout(() => setSingleActive(false), 90);
   };
 
+  // A short screen: everything at the top on one line. On a phone on its side: no hints under the fight either.
+  const oneLine = useMedia(ONE_LINE_HUD);
+  const hints = !useMedia(SHORT_FIGHT_SCREEN);
+
   const label: React.CSSProperties = { fontSize: `max(11px, ${u(1.9)})`, letterSpacing: '0.2em', color: 'var(--muted)', fontWeight: 900 };
+
+  // The parts of the top, placed below in one of two ways
+  const songButton = (
+    <button type="button" onClick={onOpenSelect} className="arc-btn hud-song min-w-0" title="Pick another song">
+      <Music className="shrink-0" style={{ width: u(2.6), height: u(2.6), minWidth: 13, minHeight: 13, color: 'var(--cyan)' }} />
+      <FitText className="arc-display" style={{ fontSize: 'inherit' }}>{track?.title || 'Song'}</FitText>
+    </button>
+  );
+  const practiceTag = practice && <span className="arc-tag shrink-0">PRACTICE</span>;
+  const buttons = (
+    <>
+      {onToggleOneButtonMode && (
+        <BarButton onClick={onToggleOneButtonMode} className={`hud-mode ${oneButtonMode ? 'is-alt' : ''}`} title="Switch between one button and left & right">
+          {oneButtonMode ? '1 Button' : 'Left & Right'}
+        </BarButton>
+      )}
+      <BarButton onClick={onRestart} title="Restart the song (R)" aria-label="Restart">
+        <RotateCcw style={{ width: '42%', height: '42%' }} />
+      </BarButton>
+      <BarButton
+        // (at the first touch: a browser makes no click of a tap while another thumb is on the screen)
+        onPointerDown={(e) => e.pointerType !== 'mouse' && onPause()}
+        onClick={onPause}
+        title="Pause (Esc / Space)"
+        aria-label="Pause"
+      >
+        <Pause style={{ width: '42%', height: '42%' }} />
+      </BarButton>
+    </>
+  );
+  // How far through the song
+  const progress = (
+    <>
+      <div className="arc-strip relative flex-1" style={{ height: `max(6px, ${u(1.5)})`, background: 'rgba(20, 20, 31, 0.9)' }} aria-hidden="true">
+        <div ref={barRef} className="absolute inset-0" style={{ transform: 'scaleX(0)', transformOrigin: '0 50%', background: 'linear-gradient(90deg, var(--cyan), var(--pink) 60%, var(--yellow))' }} />
+      </div>
+      <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(11px, ${u(2.2)})`, color: 'var(--muted)' }}>
+        <span ref={timeRef} style={{ color: '#fff' }}>{formatSongTime(0)}</span> / {formatSongTime(duration)}
+      </span>
+    </>
+  );
+  // What the enemies' colours mean
+  const legend = (
+    <div className="flex items-center justify-center font-black uppercase select-none" style={{ gap: u(3), fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.16em' }}>
+      {[
+        ['#ff1744', 'Sub / Kick', 'Sub & kicks (36–145 Hz): Titan, Breaker, Rammer'],
+        ['#d84dff', 'Bassline', 'Bassline (105–300 Hz): Warlord, Ronin, Acid Dancer'],
+        ['#00e5ff', 'Highs', 'Highs & leads (800–6500 Hz): Speeder, Wraith, Seraph'],
+      ].map(([c, name, tip]) => (
+        <span key={name} className="flex items-center" style={{ gap: u(0.8), color: c }} title={tip}>
+          <span style={{ width: u(1.2), height: u(1.2), minWidth: 6, minHeight: 6, background: c, transform: 'skewX(-14deg)', boxShadow: `0 0 ${u(1)} ${c}` }} />
+          {name}
+        </span>
+      ))}
+    </div>
+  );
+  // The combo, as on the Fighters screen: a big yellow count that pops on every hit, and
+  // the fighter's tier name under it (the same tiers the fighter levels up through)
+  const combo = (
+    <div className="flex flex-col items-start">
+      <div className="flex items-baseline" style={{ gap: u(1) }}>
+        <span
+          key={scoreState.combo}
+          className="arc-display arc-split tabular-nums hud-num"
+          style={{
+            fontSize: u(9),
+            color: scoreState.combo > 0 ? 'var(--yellow)' : '#4a4f66',
+            animation: scoreState.combo > 0 && !calm ? 'arc-stamp 0.18s cubic-bezier(0.2, 0.9, 0.2, 1) both' : undefined,
+            ['--tilt' as string]: '0deg',
+          }}
+        >
+          {scoreState.combo}
+        </span>
+        <span className="arc-display" style={{ fontSize: u(3), color: scoreState.combo > 0 ? '#fff' : '#4a4f66' }}>
+          Hits
+        </span>
+      </div>
+      <span
+        key={tier.name}
+        className={`arc-display whitespace-nowrap ${calm ? '' : 'arc-stamp'}`}
+        style={{ fontSize: u(3.2), color: scoreState.combo > 0 ? tier.color : '#4a4f66', marginTop: u(0.5), ['--tilt' as string]: '-4deg', transform: calm ? 'rotate(-4deg)' : undefined, textShadow: `${u(0.3)} ${u(0.3)} 0 #000` }}
+      >
+        {tier.name}
+      </span>
+    </div>
+  );
+  const rank = (
+    <div className="flex flex-col items-center">
+      <span style={label}>RANK</span>
+      <span className="arc-display arc-split hud-num" style={{ fontSize: u(7.5), color: gradeColor }}>
+        {grade}
+      </span>
+      <span className="font-black tabular-nums" style={{ fontSize: `max(11px, ${u(2)})`, color: 'var(--muted)' }}>
+        {accuracy}% ACC
+      </span>
+    </div>
+  );
+  const score = (
+    <div className="flex flex-col items-end">
+      <span style={label}>SCORE</span>
+      <span className="arc-display tabular-nums hud-num" style={{ fontSize: u(6), color: '#fff' }}>
+        {scoreState.score.toLocaleString()}
+      </span>
+      {/* The combo's score bonus */}
+      {multiplier > 1 && (
+        <span className="arc-tag" style={{ fontSize: `max(11px, ${u(1.9)})`, padding: `${u(0.2)} ${u(1)}`, letterSpacing: '0.1em', marginTop: u(0.6) }}>
+          ×{multiplier.toFixed(1)}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div className="hud absolute inset-0 pointer-events-none z-10 flex flex-col">
@@ -135,7 +253,7 @@ export const HUD: React.FC<HUDProps> = ({
           className="absolute inset-0 pointer-events-auto select-none touch-none cursor-pointer"
           style={{ background: singleActive ? 'rgba(255, 230, 0, 0.1)' : undefined }}
         >
-          <div className="absolute inset-x-0 flex justify-center" style={{ bottom: u(4) }}>
+          <div className="absolute inset-x-0 flex justify-center" style={{ bottom: u(4), display: hints ? undefined : 'none' }}>
             <span className="arc-display hud-hint" style={{ color: 'var(--yellow)' }}>
               <span className="[@media(pointer:coarse)]:hidden">Space · </span>Tap anywhere to strike
             </span>
@@ -148,7 +266,7 @@ export const HUD: React.FC<HUDProps> = ({
             className="flex-1 relative cursor-pointer"
             style={{ background: leftActive ? 'linear-gradient(90deg, rgba(0, 229, 255, 0.16), transparent 80%)' : undefined }}
           >
-            <span className="arc-display hud-hint absolute" style={{ left: u(5), bottom: u(4), color: 'var(--cyan)' }}>
+            <span className="arc-display hud-hint absolute" style={{ display: hints ? undefined : 'none', left: u(5), bottom: u(4), color: 'var(--cyan)' }}>
               <span className="[@media(pointer:coarse)]:hidden">◀ A · Strike left</span>
               <span className="hidden [@media(pointer:coarse)]:inline">◀ Tap to strike</span>
             </span>
@@ -158,7 +276,7 @@ export const HUD: React.FC<HUDProps> = ({
             className="flex-1 relative cursor-pointer"
             style={{ background: rightActive ? 'linear-gradient(270deg, rgba(255, 31, 109, 0.16), transparent 80%)' : undefined }}
           >
-            <span className="arc-display hud-hint absolute" style={{ right: u(5), bottom: u(4), color: 'var(--pink)' }}>
+            <span className="arc-display hud-hint absolute" style={{ display: hints ? undefined : 'none', right: u(5), bottom: u(4), color: 'var(--pink)' }}>
               <span className="[@media(pointer:coarse)]:hidden">Strike right · D ▶</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Tap to strike ▶</span>
             </span>
@@ -167,9 +285,8 @@ export const HUD: React.FC<HUDProps> = ({
       )}
 
       {/* Practice: a big banner, up the whole song, so nobody misses that it's practice.
-          A short game box (a phone on its side, or upright) has no room for it over the fight,
-          so there only the PRACTICE tag in the top bar shows (see .hud .practice-banner). */}
-      {practice && (
+          A short screen has no room for it over the fight: there only the PRACTICE tag in the top line shows. */}
+      {practice && !oneLine && (
         <div className="practice-banner absolute inset-x-0 flex flex-col items-center text-center" style={{ top: `max(${u(35)}, 176px)`, gap: u(0.8) }}>
           <span className="arc-tag" style={{ fontSize: u(3.6), padding: `${u(0.5)} ${u(2.6)}`, letterSpacing: '0.3em' }}>
             PRACTICE
@@ -180,107 +297,52 @@ export const HUD: React.FC<HUDProps> = ({
         </div>
       )}
 
-      {/* The top, kept to the 16:9 middle */}
-      <div className="relative mx-auto w-full flex flex-col" style={{ maxWidth: u(178), padding: `${u(3)} ${u(4)} 0`, gap: u(1.2) }}>
-        <div className="flex items-center pointer-events-auto" style={{ gap: u(1.4) }}>
-          <button type="button" onClick={onOpenSelect} className="arc-btn hud-song min-w-0" title="Pick another song">
-            <Music className="shrink-0" style={{ width: u(2.6), height: u(2.6), minWidth: 13, minHeight: 13, color: 'var(--cyan)' }} />
-            <FitText className="arc-display" style={{ fontSize: 'inherit' }}>{track?.title || 'Song'}</FitText>
-          </button>
-          {practice && <span className="arc-tag shrink-0">PRACTICE</span>}
-          <div className="flex-1" />
-          {onToggleOneButtonMode && (
-            <BarButton onClick={onToggleOneButtonMode} className={`hud-mode ${oneButtonMode ? 'is-alt' : ''}`} title="Switch between one button and left & right">
-              {oneButtonMode ? '1 Button' : 'Left & Right'}
-            </BarButton>
-          )}
-          <BarButton onClick={onRestart} title="Restart the song (R)" aria-label="Restart">
-            <RotateCcw style={{ width: '42%', height: '42%' }} />
-          </BarButton>
-          <BarButton onClick={onPause} title="Pause (Esc / Space)" aria-label="Pause">
-            <Pause style={{ width: '42%', height: '42%' }} />
-          </BarButton>
-        </div>
-
-        {/* How far through the song */}
-        <div className="flex items-center" style={{ gap: u(1.6) }}>
-          <div className="arc-strip relative flex-1" style={{ height: `max(6px, ${u(1.5)})`, background: 'rgba(20, 20, 31, 0.9)' }} aria-hidden="true">
-            <div ref={barRef} className="absolute inset-0" style={{ transform: 'scaleX(0)', transformOrigin: '0 50%', background: 'linear-gradient(90deg, var(--cyan), var(--pink) 60%, var(--yellow))' }} />
-          </div>
-          <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(11px, ${u(2.2)})`, color: 'var(--muted)' }}>
-            <span ref={timeRef} style={{ color: '#fff' }}>{formatSongTime(0)}</span> / {formatSongTime(duration)}
-          </span>
-        </div>
-
-        {/* What the enemies' colours mean */}
-        <div className="flex items-center justify-center font-black uppercase select-none" style={{ gap: u(3), fontSize: `max(11px, ${u(1.8)})`, letterSpacing: '0.16em' }}>
-          {[
-            ['#ff1744', 'Sub / Kick', 'Sub & kicks (36–145 Hz): Titan, Breaker, Rammer'],
-            ['#d84dff', 'Bassline', 'Bassline (105–300 Hz): Warlord, Ronin, Acid Dancer'],
-            ['#00e5ff', 'Highs', 'Highs & leads (800–6500 Hz): Speeder, Wraith, Seraph'],
-          ].map(([c, name, tip]) => (
-            <span key={name} className="flex items-center" style={{ gap: u(0.8), color: c }} title={tip}>
-              <span style={{ width: u(1.2), height: u(1.2), minWidth: 6, minHeight: 6, background: c, transform: 'skewX(-14deg)', boxShadow: `0 0 ${u(1)} ${c}` }} />
-              {name}
-            </span>
-          ))}
-        </div>
-
-        {/* Combo, rank, score (the canvas reads where these three sit: keep them as the row's only children) */}
-        <div data-hud-scores className="flex items-start justify-between" style={{ marginTop: u(0.4) }}>
-          {/* The combo, as on the Fighters screen: a big yellow count that pops on every hit, and
-              the fighter's tier name under it (the same tiers the fighter levels up through) */}
-          <div className="flex flex-col items-start">
-            <div className="flex items-baseline" style={{ gap: u(1) }}>
-              <span
-                key={scoreState.combo}
-                className="arc-display arc-split tabular-nums hud-num"
-                style={{
-                  fontSize: u(9),
-                  color: scoreState.combo > 0 ? 'var(--yellow)' : '#4a4f66',
-                  animation: scoreState.combo > 0 && !calm ? 'arc-stamp 0.18s cubic-bezier(0.2, 0.9, 0.2, 1) both' : undefined,
-                  ['--tilt' as string]: '0deg',
-                }}
-              >
-                {scoreState.combo}
-              </span>
-              <span className="arc-display" style={{ fontSize: u(3), color: scoreState.combo > 0 ? '#fff' : '#4a4f66' }}>
-                Hits
-              </span>
+      {/* The top: kept to the 16:9 middle, or on a short screen all on one line from edge to edge */}
+      {oneLine ? (
+        <div className="relative w-full flex flex-col" style={{ padding: '6px 10px 0', gap: 4 }}>
+          <div className="flex items-center pointer-events-auto" style={{ gap: 7 }}>
+            {songButton}
+            {practiceTag}
+            <div className={`shrink-0 ${practice ? 'max-[920px]:hidden' : 'max-[780px]:hidden'}`} style={{ paddingInline: 6 }}>
+              {legend}
             </div>
-            <span
-              key={tier.name}
-              className={`arc-display whitespace-nowrap ${calm ? '' : 'arc-stamp'}`}
-              style={{ fontSize: u(3.2), color: scoreState.combo > 0 ? tier.color : '#4a4f66', marginTop: u(0.5), ['--tilt' as string]: '-4deg', transform: calm ? 'rotate(-4deg)' : undefined, textShadow: `${u(0.3)} ${u(0.3)} 0 #000` }}
-            >
-              {tier.name}
-            </span>
+            <div className="flex flex-1 items-center min-w-0 max-[520px]:invisible" style={{ gap: 7 }}>
+              {progress}
+            </div>
+            {buttons}
           </div>
-
-          <div className="flex flex-col items-center">
-            <span style={label}>RANK</span>
-            <span className="arc-display arc-split hud-num" style={{ fontSize: u(7.5), color: gradeColor }}>
-              {grade}
-            </span>
-            <span className="font-black tabular-nums" style={{ fontSize: `max(11px, ${u(2)})`, color: 'var(--muted)' }}>
-              {accuracy}% ACC
-            </span>
-          </div>
-
-          <div className="flex flex-col items-end">
-            <span style={label}>SCORE</span>
-            <span className="arc-display tabular-nums hud-num" style={{ fontSize: u(6), color: '#fff' }}>
-              {scoreState.score.toLocaleString()}
-            </span>
-            {/* The combo's score bonus */}
-            {multiplier > 1 && (
-              <span className="arc-tag" style={{ fontSize: `max(11px, ${u(1.9)})`, padding: `${u(0.2)} ${u(1)}`, letterSpacing: '0.1em', marginTop: u(0.6) }}>
-                ×{multiplier.toFixed(1)}
-              </span>
-            )}
+          {/* Combo at the left edge, rank and score at the right: the middle is the fight's.
+              (the canvas reads these three: the empty one marks the middle, where the boss bar goes, and the
+              hit lists keep to each side of it) */}
+          <div data-hud-scores className="relative flex items-start justify-between">
+            {combo}
+            <div className="absolute inset-y-0 left-[35%] w-[30%]" aria-hidden="true" />
+            <div className="flex items-start" style={{ gap: `max(12px, ${u(4)})` }}>
+              {rank}
+              {score}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="relative mx-auto w-full flex flex-col" style={{ maxWidth: u(178), padding: `${u(3)} ${u(4)} 0`, gap: u(1.2) }}>
+          <div className="flex items-center pointer-events-auto" style={{ gap: u(1.4) }}>
+            {songButton}
+            {practiceTag}
+            <div className="flex-1" />
+            {buttons}
+          </div>
+          <div className="flex items-center" style={{ gap: u(1.6) }}>
+            {progress}
+          </div>
+          {legend}
+          {/* (the canvas reads where these three sit: keep them as the row's only children) */}
+          <div data-hud-scores className="flex items-start justify-between" style={{ marginTop: u(0.4) }}>
+            {combo}
+            {rank}
+            {score}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -51,7 +51,7 @@ export const UnlockHeader: React.FC<{ title: string; onClose: () => void; offer?
         )
       )}
     </div>
-    <div className="shrink-0 arc-in-right" style={{ width: `min(${u(80)}, 48%)` }}>
+    <div className="shrink-0 arc-in-right" style={{ width: `min(max(${u(80)}, 340px), 52%)` }}>
       {tabs}
     </div>
   </div>

@@ -4,6 +4,8 @@ import { audioEngine } from '../audio/audioEngine';
 import { formatSongTime } from '../game/runProgress';
 import { FitText, SlantButton } from './arcade/ui';
 import { PipMeter } from './arcade/PipMeter';
+import { FullScreenButton } from './arcade/FullScreenButton';
+import { SHORT_MENU, useMedia } from './useMedia';
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -12,7 +14,8 @@ const u = (n: number) => `calc(var(--u) * ${n})`;
  * slanted dark panel. On the panel: PAUSED, the song and how far in you
  * are, a music volume meter, and three buttons (Resume, Restart, Quit to Menu). There are no
  * music stripes here. App handles the keys: Space / Esc / P resume, R
- * restarts.
+ * restarts. On a short screen Restart and Quit to Menu sit side by side, so all
+ * three always fit.
  */
 export const PauseScreen: React.FC<{
   track: Track | null;
@@ -28,9 +31,12 @@ export const PauseScreen: React.FC<{
 }> = ({ track, length, practice, volume, onVolume, onResume, onRestart, onQuit }) => {
   // The song is frozen while paused, so read where it stopped once
   const [at] = useState(() => audioEngine.getPlaybackTime());
+  const short = useMedia(SHORT_MENU);
   const duration = length;
   const ratio = duration > 0 ? Math.min(1, Math.max(0, at / duration)) : 0;
   const delay = (i: number): React.CSSProperties => ({ animationDelay: `${0.06 + i * 0.05}s` });
+
+  const tight: React.CSSProperties | undefined = short ? { padding: `0 ${u(3)}`, fontSize: `max(13px, ${u(4.4)})` } : undefined;
 
   return (
     <div className="arc-frame is-see-through arc-pause">
@@ -44,18 +50,21 @@ export const PauseScreen: React.FC<{
         <div className="arc-pause-panel arc-in-left" aria-hidden="true" />
 
         {/* Kept to the left of the middle, so your fighter stays in view */}
-        <div className="absolute inset-y-0 left-0 flex flex-col justify-center" style={{ width: `min(40%, ${u(64)})`, paddingLeft: u(7), paddingRight: u(2), gap: u(2.4) }}>
-          {practice && (
+        <div className="absolute inset-y-0 left-0 flex flex-col justify-center" style={{ width: 'var(--pause-w)', paddingLeft: u(7), paddingRight: u(2), gap: u(short ? 2 : 2.4) }}>
+          {practice && !short && (
             <div className="arc-in-left" style={delay(0)}>
               <span className="arc-tag">PRACTICE</span>
             </div>
           )}
-          <div className="arc-display arc-split arc-stamp" style={{ fontSize: u(19), transformOrigin: 'left center', ['--tilt' as string]: '-4deg' }}>
-            Paused
+          <div className="flex items-center justify-between" style={{ gap: u(2) }}>
+            <div className="arc-display arc-split arc-stamp" style={{ fontSize: u(short ? 13 : 19), transformOrigin: 'left center', ['--tilt' as string]: '-4deg' }}>
+              Paused
+            </div>
+            {practice && short && <span className="arc-tag">PRACTICE</span>}
           </div>
 
           {track && (
-            <div className="arc-in-left" style={{ ...delay(1), marginTop: u(1) }}>
+            <div className="arc-in-left" style={{ ...delay(1), marginTop: short ? 0 : u(1) }}>
               <FitText className="arc-display" style={{ fontSize: u(5.2), color: '#fff' }}>{track.title}</FitText>
               <div className="flex items-center" style={{ gap: u(2), marginTop: u(1.4) }}>
                 {/* How far into the song you are */}
@@ -80,17 +89,23 @@ export const PauseScreen: React.FC<{
             <span className="tabular-nums text-right" style={{ color: '#fff', minWidth: '4ch' }}>{Math.round(volume * 100)}%</span>
           </div>
 
-          <div className="flex flex-col" style={{ gap: u(2), marginTop: u(1) }}>
+          <div className="flex flex-col" style={{ gap: u(2), marginTop: short ? 0 : u(1) }}>
             <SlantButton variant="hot" size="lg" hotkey="Space" onClick={onResume} className="arc-in-left w-full" style={delay(3)}>
               Resume
             </SlantButton>
-            <SlantButton hotkey="R" onClick={onRestart} className="arc-in-left w-full" style={delay(4)}>
-              Restart
-            </SlantButton>
-            <SlantButton onClick={onQuit} className="arc-in-left w-full" style={delay(5)}>
-              Quit to Menu
-            </SlantButton>
+            <div className={short ? 'flex' : 'contents'} style={{ gap: u(1.4) }}>
+              <SlantButton hotkey="R" onClick={onRestart} className={`arc-in-left ${short ? 'flex-1' : 'w-full'}`} style={{ ...delay(4), ...tight }}>
+                Restart
+              </SlantButton>
+              <SlantButton onClick={onQuit} className={`arc-in-left ${short ? 'flex-1' : 'w-full'}`} style={{ ...delay(5), ...tight }}>
+                Quit to Menu
+              </SlantButton>
+            </div>
           </div>
+        </div>
+        {/* (not at the top, where the pause button was: the same tap could press it) */}
+        <div className="absolute" style={{ right: u(5), bottom: u(5) }}>
+          <FullScreenButton />
         </div>
       </div>
     </div>
