@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GameScoreState, Track, Lane } from '../types/game';
 import { audioEngine } from '../audio/audioEngine';
 import { formatSongTime } from '../game/runProgress';
 import { Pause, RotateCcw, Music } from 'lucide-react';
 import { FitText } from './arcade/ui';
 import { fighterTier } from '../game/fighterTier';
+import { graphicsLevel } from './graphicsLevel';
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -66,20 +67,9 @@ export const HUD: React.FC<HUDProps> = ({
   onRestart,
   onOpenSelect,
 }) => {
-  const [playbackTime, setPlaybackTime] = useState(0);
   const [leftActive, setLeftActive] = useState(false);
   const [rightActive, setRightActive] = useState(false);
   const [singleActive, setSingleActive] = useState(false);
-
-  useEffect(() => {
-    let animId: number;
-    const updateTime = () => {
-      setPlaybackTime(audioEngine.getPlaybackTime());
-      animId = requestAnimationFrame(updateTime);
-    };
-    animId = requestAnimationFrame(updateTime);
-    return () => cancelAnimationFrame(animId);
-  }, []);
 
   const totalHits = scoreState.perfectCount + scoreState.goodCount + scoreState.okCount + scoreState.missCount;
   const accuracy =
@@ -89,7 +79,21 @@ export const HUD: React.FC<HUDProps> = ({
   const { grade, color: gradeColor } = rankFor(accuracy, scoreState.missCount);
 
   const duration = length && length > 0 ? length : track?.duration || 60;
-  const progressRatio = Math.min(1, Math.max(0, playbackTime / duration));
+  // How far through the song, written straight into the page: as React state it built the whole HUD again and again
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const timeRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const show = () => {
+      const time = audioEngine.getPlaybackTime();
+      if (barRef.current) barRef.current.style.transform = `scaleX(${Math.min(1, Math.max(0, time / duration)).toFixed(4)})`;
+      const text = formatSongTime(time);
+      if (timeRef.current && timeRef.current.textContent !== text) timeRef.current.textContent = text;
+    };
+    show();
+    // (each step redraws that part of the page: fewer of them on a slow device)
+    const timer = window.setInterval(show, graphicsLevel() > 0 ? 250 : 100);
+    return () => window.clearInterval(timer);
+  }, [duration]);
   const multiplier = 1 + Math.floor(scoreState.combo / 10) * 0.5;
   const tier = fighterTier(scoreState.combo);
 
@@ -199,10 +203,10 @@ export const HUD: React.FC<HUDProps> = ({
         {/* How far through the song */}
         <div className="flex items-center" style={{ gap: u(1.6) }}>
           <div className="arc-strip relative flex-1" style={{ height: `max(6px, ${u(1.5)})`, background: 'rgba(20, 20, 31, 0.9)' }} aria-hidden="true">
-            <div className="absolute inset-y-0 left-0" style={{ width: `${progressRatio * 100}%`, background: 'linear-gradient(90deg, var(--cyan), var(--pink) 60%, var(--yellow))' }} />
+            <div ref={barRef} className="absolute inset-0" style={{ transform: 'scaleX(0)', transformOrigin: '0 50%', background: 'linear-gradient(90deg, var(--cyan), var(--pink) 60%, var(--yellow))' }} />
           </div>
           <span className="font-black tabular-nums whitespace-nowrap" style={{ fontSize: `max(11px, ${u(2.2)})`, color: 'var(--muted)' }}>
-            <span style={{ color: '#fff' }}>{formatSongTime(playbackTime)}</span> / {formatSongTime(duration)}
+            <span ref={timeRef} style={{ color: '#fff' }}>{formatSongTime(0)}</span> / {formatSongTime(duration)}
           </span>
         </div>
 

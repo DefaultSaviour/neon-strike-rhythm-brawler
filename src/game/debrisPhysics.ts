@@ -91,6 +91,8 @@ export interface DebrisWorld {
    * edge of the screen are removed, since nobody will see them again.
    */
   halfWidth?: number;
+  /** The longest step of the physics (seconds): longer on a slow device, which has fewer frames and more steps in each */
+  substep?: number;
 }
 
 export interface DebrisImpact {
@@ -283,7 +285,7 @@ function fadeAtPit(p: DebrisPiece, world: DebrisWorld, dt: number) {
 export function stepDebris(pieces: DebrisPiece[], world: DebrisWorld, dt: number): DebrisStepResult {
   const impacts: DebrisImpact[] = [];
   const sunk: DebrisPiece[] = [];
-  const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
+  const steps = Math.max(1, Math.ceil(dt / (world.substep ?? SUBSTEP)));
   const h = dt / steps;
 
   for (let i = pieces.length - 1; i >= 0; i--) {

@@ -24,6 +24,8 @@ export interface StageFrame {
   /** How far the belts have moved (world units) */
   conveyorOffset: number;
   pulse: number;
+  /** Only what stands still, or only what moves with the belts (see flatScene.ts). Left out: all of it. */
+  part?: 'still' | 'moving';
 }
 
 interface StageStyle {
@@ -191,8 +193,11 @@ export function drawConveyors(f: StageFrame, floor: string) {
   const { ctx, halfW, top, front, worldBottom, pitRadius, pulse } = f;
   ctx.save();
 
+  const still = f.part !== 'moving';
+  const moving = f.part !== 'still';
+
   // Belt surfaces
-  for (const side of [-1, 1] as const) {
+  if (still) for (const side of [-1, 1] as const) {
     const [back, near] = side < 0 ? style.left : style.right;
     const g = ctx.createLinearGradient(0, top, 0, front);
     g.addColorStop(0, back);
@@ -202,15 +207,17 @@ export function drawConveyors(f: StageFrame, floor: string) {
   }
 
   // Front face of the machine below the belts
-  const faceGrad = ctx.createLinearGradient(0, front, 0, worldBottom);
-  faceGrad.addColorStop(0, style.face[0]);
-  faceGrad.addColorStop(1, style.face[1]);
-  ctx.fillStyle = faceGrad;
-  ctx.fillRect(-halfW, front, halfW - pitRadius, worldBottom - front);
-  ctx.fillRect(pitRadius, front, halfW - pitRadius, worldBottom - front);
+  if (still) {
+    const faceGrad = ctx.createLinearGradient(0, front, 0, worldBottom);
+    faceGrad.addColorStop(0, style.face[0]);
+    faceGrad.addColorStop(1, style.face[1]);
+    ctx.fillStyle = faceGrad;
+    ctx.fillRect(-halfW, front, halfW - pitRadius, worldBottom - front);
+    ctx.fillRect(pitRadius, front, halfW - pitRadius, worldBottom - front);
+  }
 
   // The floor's own texture on each belt, moving with it (left runs right, right runs left)
-  if (style.texture) {
+  if (style.texture && moving) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(-halfW, top, halfW - pitRadius, front - top);
@@ -228,7 +235,7 @@ export function drawConveyors(f: StageFrame, floor: string) {
   // Rails: always cyan on the left and pink on the right, glowing brighter on every beat
   ctx.lineWidth = 1.6;
   ctx.shadowBlur = 8 + pulse * 14;
-  for (const side of [-1, 1]) {
+  if (still) for (const side of [-1, 1]) {
     const color = side < 0 ? '#00f3ff' : '#ff007f';
     const x0 = side < 0 ? -halfW : pitRadius;
     const x1 = side < 0 ? -pitRadius : halfW;
@@ -243,27 +250,31 @@ export function drawConveyors(f: StageFrame, floor: string) {
   }
   ctx.shadowBlur = 0;
 
+  if (!moving) {
+    ctx.restore();
+    return;
+  }
   // Moving chevrons show which way the belts run
   const segment = 40;
   ctx.lineWidth = 1.4;
   ctx.strokeStyle = `rgba(0, 243, 255, ${0.16 + pulse * 0.18})`;
+  ctx.beginPath();
   for (let x = -halfW - segment + ((f.conveyorOffset + halfW) % segment); x < -pitRadius; x += segment) {
     if (x - 8 < -halfW) continue;
-    ctx.beginPath();
     ctx.moveTo(x - 8, top + 6);
     ctx.lineTo(x, (top + front) / 2);
     ctx.lineTo(x - 8, front - 6);
-    ctx.stroke();
   }
+  ctx.stroke();
   ctx.strokeStyle = `rgba(255, 0, 127, ${0.18 + pulse * 0.18})`;
+  ctx.beginPath();
   for (let x = halfW + segment - ((f.conveyorOffset + halfW) % segment); x > pitRadius; x -= segment) {
     if (x + 8 > halfW) continue;
-    ctx.beginPath();
     ctx.moveTo(x + 8, top + 6);
     ctx.lineTo(x, (top + front) / 2);
     ctx.lineTo(x + 8, front - 6);
-    ctx.stroke();
   }
+  ctx.stroke();
 
   ctx.restore();
 }

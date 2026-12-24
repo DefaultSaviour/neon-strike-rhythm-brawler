@@ -299,6 +299,13 @@ export function enemyPoseFor(
   return custom ? sampleAnimation(custom, beat) : enemyPose(style, beat, buildForBand(band));
 }
 
+/** After how many beats this enemy's movement repeats */
+export function enemyPeriod(style: EnemyMotionStyle, band: FrequencyBand, tier: EnemyTier, library: AnimationLibrary): number {
+  const custom = library[enemyKey(band, tier)]?.[style];
+  if (custom) return custom.poses.length * custom.beatsPerPose;
+  return style === 'dance' || style === 'robot' ? 4 : 2;
+}
+
 // ---------------------------------------------------------------------------
 // Editing (used by the Animation Studio)
 // ---------------------------------------------------------------------------

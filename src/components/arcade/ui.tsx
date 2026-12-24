@@ -5,6 +5,7 @@ import { drawFighter } from '../fighterArt';
 import { getOrientedPose, lerpPose } from '../../game/animations';
 import { audioEngine } from '../../audio/audioEngine';
 import { dialStep, SLASH_ANGLE, STRIPE_ANGLES, stripeLayout, StripeStyle, THROB, throbAfter, waveLevel } from './musicLines';
+import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
 
 /**
  * Shared pieces of the arcade menus (see arcade.css): the full-screen frame
@@ -95,6 +96,7 @@ export const MusicStripes: React.FC<{ angle?: number }> = ({ angle = SLASH_ANGLE
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     // Each line's recent loudest level: the music is measured against it, so the lines throb as much
     // in a quiet song (or at low volume) as in a loud one. It lets go slowly, so a fade-out still fades.
@@ -107,7 +109,7 @@ export const MusicStripes: React.FC<{ angle?: number }> = ({ angle = SLASH_ANGLE
     const draw = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -297,10 +299,11 @@ export const HeroFigure: React.FC<{
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     const hero = HEROES.find((h) => h.id === id) ?? HEROES[0];
     let facing: 1 | -1 = 1;
     const draw = (now: number) => {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w <= 0 || h <= 0) return;

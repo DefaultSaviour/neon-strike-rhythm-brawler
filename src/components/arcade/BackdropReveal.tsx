@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { BACKDROP_ITEMS, BACKDROP_LAYERS, BackdropLayer } from '../../game/backdrops';
 import { drawBackdropFinish, drawBackdropLayer, drawBackdropLayers } from '../backdropArt';
 import { REVEAL_TIMES, spinEase } from './unlockReveal';
+import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
 
 const smooth = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
@@ -25,6 +26,7 @@ export const BackdropReveal: React.FC<{ layer: BackdropLayer; id: string; mix: R
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     const { spin: SPIN, land: LAND, build: BUILD } = REVEAL_TIMES.backdrop;
     const pieces = BACKDROP_ITEMS.filter((b) => b.layer === layer).map((b) => b.id);
     const from = Math.max(0, pieces.indexOf(mix[layer]));
@@ -36,7 +38,7 @@ export const BackdropReveal: React.FC<{ layer: BackdropLayer; id: string; mix: R
       const t = clock.current();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       if (w > 0 && h > 0) {
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
           canvas.width = Math.round(w * dpr);

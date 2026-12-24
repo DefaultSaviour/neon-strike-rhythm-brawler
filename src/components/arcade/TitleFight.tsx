@@ -15,6 +15,7 @@ import { DEBRIS_GRAVITY, DebrisPiece, DebrisWorld, shatterEnemy, stepDebris } fr
 import { comboBlastPower, extraShardsForCombo } from '../../game/comboFx';
 import { strikeBlend } from './ui';
 import { approachSpeed, firstNoteFrom, TITLE_HIT_X, titleEnemyAt, titleEnemyLook, titleCombo, titleEnemyRange, TitleEnemyState, titleStrike, TitleStrike } from './titleFightBeats';
+import { frameDue, glowsWhenFast, graphicsLevel, noteFrame, pixelRatio } from '../graphicsLevel';
 
 /**
  * The title screen's fight: your fighter floats on the left of this canvas,
@@ -129,6 +130,7 @@ export const TitleFight: React.FC<{
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     const hero = HEROES.find((h) => h.id === heroId) ?? HEROES[0];
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     // The chart, in time order (it arrives once the song has been charted)
@@ -150,9 +152,11 @@ export const TitleFight: React.FC<{
     let shownX = 0;
 
     const draw = (now: number) => {
+      // (once it is known to be slow, the pictures of the fight are made behind this screen: that is no measure)
+      if (graphicsLevel() === 0) noteFrame(now - lastFrame);
       const dt = Math.min(0.05, (now - lastFrame) / 1000);
       lastFrame = now;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w <= 0 || h <= 0) return;
@@ -301,8 +305,12 @@ export const TitleFight: React.FC<{
 
     // 60 frames a second: the hits have to land on the beat
     let raf = 0;
+    let drawnAt = -Infinity;
     const loop = (t: number) => {
-      draw(t);
+      if (frameDue(t - drawnAt)) {
+        drawnAt = t;
+        draw(t);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

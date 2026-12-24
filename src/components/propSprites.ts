@@ -76,7 +76,20 @@ if (typeof Image !== 'undefined') {
   }
 }
 
-const recoloured = new Map<string, HTMLCanvasElement>();
+const recoloured = new Map<string, CanvasImageSource>();
+
+/**
+ * A picture that will not change any more, as a plain bitmap: the browser hands that to the graphics chip once. A canvas
+ * it hands over again and again, in case it changed.
+ */
+export function finished(c: HTMLCanvasElement): CanvasImageSource {
+  if (typeof OffscreenCanvas === 'undefined') return c;
+  const o = new OffscreenCanvas(c.width, c.height);
+  const g = o.getContext('2d', { willReadFrequently: true });
+  if (!g || typeof o.transferToImageBitmap !== 'function') return c;
+  g.drawImage(c, 0, 0);
+  return o.transferToImageBitmap();
+}
 
 /**
  * A picture with Gemini's cyan neon (and its dark cyan fill) turned into `color` at the same brightness, for the combo
@@ -113,8 +126,9 @@ export function recolourCyan(img: HTMLImageElement, color: string, key: string, 
     px[i + 2] = (tb * (1 - white) + 255 * white) * bright;
   }
   cx.putImageData(data, 0, 0);
-  recoloured.set(key, c);
-  return c;
+  const out = finished(c);
+  recoloured.set(key, out);
+  return out;
 }
 
 export function propReady(name: PropPicture): boolean {

@@ -10,6 +10,8 @@ import { trailingScarf } from '../game/motion';
 import { drawGemGlow, drawStrikerSpriteScarf, helmetCentre, strikerSpritesReady } from './strikerSprites';
 import { drawHeroLooseArm, drawAtHeadPoint, drawHeroSpriteBody, heroDrawnArm, heroDrawnLeg, heroDrawnPose, heroGunMuzzle, heroHeadCentre, heroHeadMiddle, heroPiecePoint, heroSwordHandsReady, heroStanding, heroSpritesReady, heroTopHeadReady, heroTopTorsoReady, type HeroSpriteGrip, type HeroSpriteHold } from './heroSprites';
 import { drawDragonSpiritSprite, dragonSpiritReady } from './dragonSpirit';
+import { graphicsLevel } from './graphicsLevel';
+import { drawPictureHere } from './pictures';
 import { COAT_LENGTH, COIN_R, CRANE_WING_ROOT, drawProp, drawPropAt, GOURD_LENGTH, GUN_BORE, GUN_RISE, HOOK_CHAIN, MIRROR_BALL_R, POST_FOOT, PROP_PICTURES, propReady } from './propSprites';
 
 /**
@@ -482,14 +484,18 @@ function drawFighterBody(ctx: Ctx, skeleton: SkeletonPose, opts: FighterDrawOpti
   // 3. Ground aura ring under the feet
   if (tier.aura) {
     ctx.save();
-    const r = 24 + Math.min(26, combo * 0.6);
-    ctx.strokeStyle = tier.color;
-    ctx.shadowColor = tier.color;
-    ctx.shadowBlur = tier.glow * 0.6;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 68, r, r * 0.32, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    const r = Math.round(24 + Math.min(26, combo * 0.6));
+    const ring = (g: Ctx) => {
+      g.strokeStyle = tier.color;
+      g.shadowColor = tier.color;
+      g.shadowBlur = tier.glow * 0.6;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(0, 68, r, r * 0.32, 0, 0, Math.PI * 2);
+      g.stroke();
+    };
+    if (graphicsLevel() > 0) drawPictureHere(ctx, `aura,${tier.color},${r}`, { x: -r - 14, y: 54 - r * 0.32, w: r * 2 + 28, h: r * 0.64 + 28 }, ring);
+    else ring(ctx);
     ctx.restore();
   }
 

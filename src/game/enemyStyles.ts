@@ -121,6 +121,13 @@ export function enemySetArt(set: EnemySet): string[] {
   return Object.values(ENEMY_SETS[set]).flatMap((tiers) => Object.values(tiers));
 }
 
+/** Every enemy in a set, with the colour of its outline */
+export function enemySetColours(set: EnemySet): { who: string; color: string }[] {
+  return (Object.keys(ENEMY_SETS[set]) as FrequencyBand[]).flatMap((band) =>
+    ([1, 2, 3] as EnemyTier[]).map((tier) => ({ who: ENEMY_SETS[set][band][tier] ?? '', color: ENEMY_STYLES[band][tier].color }))
+  );
+}
+
 /** The name of this enemy's pieces in the set being played */
 export function enemyArtName(band: FrequencyBand, tier: EnemyTier): string | undefined {
   const set: typeof ENEMY_ART = ENEMY_SETS[enemySet];
