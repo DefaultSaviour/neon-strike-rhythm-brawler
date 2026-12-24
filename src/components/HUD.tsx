@@ -96,6 +96,8 @@ export const HUD: React.FC<HUDProps> = ({
   }, [duration]);
   const multiplier = 1 + Math.floor(scoreState.combo / 10) * 0.5;
   const tier = fighterTier(scoreState.combo);
+  // (nothing pops in on a slow device: in Firefox on a cheap phone each pop held up the fight for a tenth of a second)
+  const calm = graphicsLevel() > 0;
 
   const handleLeftDown = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -236,7 +238,7 @@ export const HUD: React.FC<HUDProps> = ({
                 style={{
                   fontSize: u(9),
                   color: scoreState.combo > 0 ? 'var(--yellow)' : '#4a4f66',
-                  animation: scoreState.combo > 0 ? 'arc-stamp 0.18s cubic-bezier(0.2, 0.9, 0.2, 1) both' : undefined,
+                  animation: scoreState.combo > 0 && !calm ? 'arc-stamp 0.18s cubic-bezier(0.2, 0.9, 0.2, 1) both' : undefined,
                   ['--tilt' as string]: '0deg',
                 }}
               >
@@ -248,8 +250,8 @@ export const HUD: React.FC<HUDProps> = ({
             </div>
             <span
               key={tier.name}
-              className="arc-display arc-stamp whitespace-nowrap"
-              style={{ fontSize: u(3.2), color: scoreState.combo > 0 ? tier.color : '#4a4f66', marginTop: u(0.5), ['--tilt' as string]: '-4deg', textShadow: `${u(0.3)} ${u(0.3)} 0 #000` }}
+              className={`arc-display whitespace-nowrap ${calm ? '' : 'arc-stamp'}`}
+              style={{ fontSize: u(3.2), color: scoreState.combo > 0 ? tier.color : '#4a4f66', marginTop: u(0.5), ['--tilt' as string]: '-4deg', transform: calm ? 'rotate(-4deg)' : undefined, textShadow: `${u(0.3)} ${u(0.3)} 0 #000` }}
             >
               {tier.name}
             </span>

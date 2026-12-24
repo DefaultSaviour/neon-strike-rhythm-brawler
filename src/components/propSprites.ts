@@ -78,17 +78,36 @@ if (typeof Image !== 'undefined') {
 
 const recoloured = new Map<string, CanvasImageSource>();
 
+type Surface = { canvas: OffscreenCanvas | HTMLCanvasElement; g: CanvasRenderingContext2D };
+const free: Surface[] = [];
+
 /**
- * A picture that will not change any more, as a plain bitmap: the browser hands that to the graphics chip once. A canvas
- * it hands over again and again, in case it changed.
+ * A picture `w` by `h` pixels that will not change any more, made by `draw`, as a plain bitmap: the browser hands that to
+ * the graphics chip once, and a canvas again and again, in case it changed. Undefined where no canvas can be had.
+ *
+ * It is made on a canvas used again for the next one: a slow phone makes two thousand pictures before its first song, and
+ * with a canvas for each the browser cleaned them up in the middle of it, a tenth of a second at a time.
  */
-export function finished(c: HTMLCanvasElement): CanvasImageSource {
-  if (typeof OffscreenCanvas === 'undefined') return c;
-  const o = new OffscreenCanvas(c.width, c.height);
-  const g = o.getContext('2d', { willReadFrequently: true });
-  if (!g || typeof o.transferToImageBitmap !== 'function') return c;
-  g.drawImage(c, 0, 0);
-  return o.transferToImageBitmap();
+export function makePicture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): CanvasImageSource | undefined {
+  const reuse = typeof OffscreenCanvas !== 'undefined' && typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function';
+  let surface = reuse ? free.pop() : undefined;
+  if (!surface) {
+    const canvas = reuse ? new OffscreenCanvas(w, h) : document.createElement('canvas');
+    // (kept in ordinary memory: its pixels are read)
+    const g = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | null;
+    if (!g) return undefined;
+    surface = { canvas, g };
+  }
+  const { canvas, g } = surface;
+  // (this also clears it and forgets how it was moved)
+  canvas.width = w;
+  canvas.height = h;
+  draw(g);
+  if (!reuse) return canvas as HTMLCanvasElement;
+  const picture = (canvas as OffscreenCanvas).transferToImageBitmap();
+  // (one that is being drawn on while a part of its picture is made is not in the list: that part gets another)
+  free.push(surface);
+  return picture;
 }
 
 /**
@@ -98,35 +117,34 @@ export function finished(c: HTMLCanvasElement): CanvasImageSource {
 export function recolourCyan(img: HTMLImageElement, color: string, key: string, outlineOnly = false): CanvasImageSource {
   const cached = recoloured.get(key);
   if (cached) return cached;
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  const cx = c.getContext('2d', { willReadFrequently: true });
-  if (!cx) return img;
-  cx.drawImage(img, 0, 0);
-  const data = cx.getImageData(0, 0, c.width, c.height);
-  const px = data.data;
-  const n = parseInt(color.slice(1), 16);
-  const [tr, tg, tb] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  for (let i = 0; i < px.length; i += 4) {
-    const r = px[i];
-    const g = px[i + 1];
-    const b = px[i + 2];
-    if (!(g > r + 12 && b > r + 12)) continue;
-    // ...cyan, not blue: a blue shirt has far less green than blue (its hue is past 200 degrees)
-    const hue = b >= g ? 180 + (60 * (b - g)) / (b - r) : 180 - (60 * (g - b)) / (g - r);
-    if (hue < 165 || hue > 202) continue;
-    // (outlineOnly: teal cloth has more red in it, or is darker, than a neon line: it keeps its colour)
-    const most = Math.max(g, b);
-    if (outlineOnly && most < 185 && (most < 60 || r > most * 0.3)) continue;
-    const bright = most / 255;
-    const white = r / 255; // the hot white core of a neon line
-    px[i] = (tr * (1 - white) + 255 * white) * bright;
-    px[i + 1] = (tg * (1 - white) + 255 * white) * bright;
-    px[i + 2] = (tb * (1 - white) + 255 * white) * bright;
-  }
-  cx.putImageData(data, 0, 0);
-  const out = finished(c);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const out = makePicture(w, h, (cx) => {
+    cx.drawImage(img, 0, 0);
+    const data = cx.getImageData(0, 0, w, h);
+    const px = data.data;
+    const n = parseInt(color.slice(1), 16);
+    const [tr, tg, tb] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i];
+      const g = px[i + 1];
+      const b = px[i + 2];
+      if (!(g > r + 12 && b > r + 12)) continue;
+      // ...cyan, not blue: a blue shirt has far less green than blue (its hue is past 200 degrees)
+      const hue = b >= g ? 180 + (60 * (b - g)) / (b - r) : 180 - (60 * (g - b)) / (g - r);
+      if (hue < 165 || hue > 202) continue;
+      // (outlineOnly: teal cloth has more red in it, or is darker, than a neon line: it keeps its colour)
+      const most = Math.max(g, b);
+      if (outlineOnly && most < 185 && (most < 60 || r > most * 0.3)) continue;
+      const bright = most / 255;
+      const white = r / 255; // the hot white core of a neon line
+      px[i] = (tr * (1 - white) + 255 * white) * bright;
+      px[i + 1] = (tg * (1 - white) + 255 * white) * bright;
+      px[i + 2] = (tb * (1 - white) + 255 * white) * bright;
+    }
+    cx.putImageData(data, 0, 0);
+  });
+  if (!out) return img;
   recoloured.set(key, out);
   return out;
 }
