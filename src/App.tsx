@@ -86,6 +86,8 @@ export default function App() {
   const [fanfare, setFanfare] = useState<{ unlocks: RunUnlock[]; offer: RunUnlock | null } | null>(null);
   /** The ad offer taken after this song (unlocked and equipped) */
   const [offerTaken, setOfferTaken] = useState<RunUnlock | null>(null);
+  /** A new player's first song, until their first hit: the HUD says to tap, on a phone too */
+  const [teachTap, setTeachTap] = useState(false);
   /** A song is being loaded (decoded and charted) before it starts */
   const [songLoading, setSongLoading] = useState(false);
   const [menuNotice, setMenuNotice] = useState<string | null>(null);
@@ -318,6 +320,10 @@ export default function App() {
     setOfferTaken(null);
   }, [gameStatus]);
 
+  useEffect(() => {
+    if (scoreState.combo > 0) setTeachTap(false);
+  }, [scoreState.combo]);
+
   // Tell CrazyGames when the player is actually in gameplay (in a song, not paused or loading).
   useEffect(() => {
     setGameplayActive(gameStatus === 'PLAYING' && !songLoading);
@@ -414,6 +420,7 @@ export default function App() {
     // After that, New Game opens the song list.
     if (choice === 'newGame' && needsFirstSong(progressStore(), engine.lifetimeStats.playSeconds)) {
       markFirstSongDone(progressStore());
+      setTeachTap(true);
       handleStartGame(FIRST_SONG, true);
     } else if (choice === 'newGame') setShowTrackSelect(true);
     else if (choice === 'studio') setShowStudio(true);
@@ -581,6 +588,7 @@ export default function App() {
               oneButtonMode={audioSettings.oneButtonMode}
               onToggleOneButtonMode={handleToggleOneButtonMode}
               practice={engine.practice}
+              teachTap={teachTap}
               onStrike={handleStrike}
               onOneButtonStrike={handleOneButtonStrike}
               onPause={handleTogglePause}
