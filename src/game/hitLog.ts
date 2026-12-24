@@ -1,4 +1,5 @@
 import type { Lane, TimingJudgementType } from '../types/game';
+import { isShortFight } from './layout';
 
 /**
  * The hit lists up the sides of the screen: every hit or miss on the left
@@ -93,8 +94,8 @@ const MIN_SKY_ROWS = 3;
  * ultra-wide screens they stay near the fight), with text sized to the
  * fighters (`scale`, screen pixels per world unit). They stay below the
  * score row and narrow enough to leave the middle clear (the fighter, the
- * PRACTICE banner). Only when there's no sky left under the score row (a
- * phone on its side) do they switch, to the score row's gaps: between the
+ * PRACTICE banner). On a phone on its side (a boss's head is where they would
+ * be), or when no sky is left under the score row, they switch, to the score row's gaps: between the
  * combo and the rank, and between the rank and the score.
  */
 export function hitLogArea(width: number, height: number, horizon: number, lowest: number, scale: number, hud: HudBox | null): HitLogArea {
@@ -109,7 +110,7 @@ export function hitLogArea(width: number, height: number, horizon: number, lowes
   const skyBottom = Math.min(lowest, Math.max(horizon, top + HIT_LOG_MAX_ROWS * lineH));
   // (a hair of slack, so a line that fits to the pixel isn't dropped)
   const skyRows = Math.floor((skyBottom - top) / lineH + 0.15);
-  if (skyRows >= MIN_SKY_ROWS || !hud) {
+  if ((skyRows >= MIN_SKY_ROWS && !isShortFight(width, height)) || !hud) {
     return { leftX: margin + inset, rightX: width - margin - inset, maxWidth, bottom: skyBottom, lineH, rows: Math.max(1, Math.min(HIT_LOG_MAX_ROWS, skyRows)) };
   }
   // A phone on its side: in the score row's gaps

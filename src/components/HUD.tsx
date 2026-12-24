@@ -98,13 +98,13 @@ export const HUD: React.FC<HUDProps> = ({
     };
     show();
     // (each step redraws that part of the page: fewer of them on a slow device)
-    const timer = window.setInterval(show, graphicsLevel() > 0 ? 250 : 100);
+    const timer = window.setInterval(show, graphicsLevel() > 1 ? 250 : 100);
     return () => window.clearInterval(timer);
   }, [duration]);
   const multiplier = 1 + Math.floor(scoreState.combo / 10) * 0.5;
   const tier = fighterTier(scoreState.combo);
   // (nothing pops in on a slow device: in Firefox on a cheap phone each pop held up the fight for a tenth of a second)
-  const calm = graphicsLevel() > 0;
+  const calm = graphicsLevel() > 1;
 
   const handleLeftDown = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -318,7 +318,7 @@ export const HUD: React.FC<HUDProps> = ({
 
       {/* The top: kept to the 16:9 middle, or on a short screen all on one line from edge to edge */}
       {oneLine ? (
-        <div className="relative w-full flex flex-col" style={{ padding: '6px 10px 0', gap: 4 }}>
+        <div className="relative w-full flex flex-col" style={{ padding: '6px calc(10px + var(--safe-right)) 0 calc(10px + var(--safe-left))', gap: 4 }}>
           <div className="flex items-center pointer-events-auto" style={{ gap: 7 }}>
             {songButton}
             {practiceTag}

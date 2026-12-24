@@ -16,9 +16,21 @@
  * sits in the middle with plain dark bars above and below, instead of its
  * top and bottom drifting apart.
  */
+/*
+ * The parts of the screen a phone's notch, round corners or home bar cover. CrazyGames' app tells the game through its
+ * SDK (which sets --safe-area-inset-*); on a page of its own the browser does. The fight runs under them, buttons and
+ * words keep clear.
+ */
+.arc-frame, .game-frame {
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
 .arc-frame {
-  --h: min(100vh, 75vw);
-  --h: min(100dvh, 75vw);
+  --tall: calc(100vh - var(--safe-top) - var(--safe-bottom));
+  --tall: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  --h: min(var(--tall), 75vw);
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -103,10 +115,11 @@
 /* The pause screen's slanted panel, with a pink edge along its slant */
 .arc-pause-panel, .arc-pause-edge {
   position: absolute;
-  top: calc((var(--h) - 100dvh) / 2 - 1px);
-  bottom: calc((var(--h) - 100dvh) / 2 - 1px);
-  left: 0;
-  width: calc(var(--pause-w) + var(--u) * 12);
+  /* (over the notch's part of the screen too) */
+  top: calc((var(--h) - var(--tall)) / 2 - var(--safe-top) - 1px);
+  bottom: calc((var(--h) - var(--tall)) / 2 - var(--safe-bottom) - 1px);
+  left: calc(var(--safe-left) * -1);
+  width: calc(var(--safe-left) + var(--pause-w) + var(--u) * 12);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 16) 100%, 0 100%);
   pointer-events: none;
 }
@@ -146,8 +159,7 @@
 
 .arc-screen {
   /* The same unit as before: the 4:3 limit only trims empty space, it never shrinks the design */
-  --u: min(1vh, 0.5625vw);
-  --u: min(1dvh, 0.5625vw);
+  --u: min(var(--tall) / 100, 0.5625vw);
   --pink: #ff1f6d;
   --cyan: #00e5ff;
   --yellow: #ffe600;
@@ -155,9 +167,9 @@
   --panel-2: #1b1b29;
   --muted: #8d95b3;
   position: absolute;
-  left: 0;
-  right: 0;
-  top: calc((100% - var(--h)) / 2);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + (var(--tall) - var(--h)) / 2);
   height: var(--h);
   /* Clip, not hide: the hatching is drawn bigger than the screen, and a hidden overflow can still be
      scrolled (focusing a button can slide the whole screen sideways). A clipped one can't. */

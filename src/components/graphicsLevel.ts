@@ -24,12 +24,17 @@ const LOOK_MS = 1200;
 /** A glow this wide is a signal (an angry boss), and there are few of them: still drawn at level 1 */
 const SIGNAL_GLOW = 30;
 
-/** Where to start: a touch screen with little memory is a cheap phone, and any phone with Firefox is slow. `asked`: `?graphics=0..3`, for tests. */
-export function firstLevel(device: { touch: boolean; memory?: number; firefox?: boolean; asked?: string | null }): GraphicsLevel {
+/**
+ * Where to start: a touch screen with little memory is a cheap phone, and any phone with Firefox is slow. Other phones,
+ * and computers with little memory or few processor threads, get pictures at full speed: on a slowed processor a frame
+ * cost 6 ms with them and 14 ms drawn live, which dropped one in ten. `asked`: `?graphics=0..3`, for tests.
+ */
+export function firstLevel(device: { touch: boolean; memory?: number; threads?: number; firefox?: boolean; asked?: string | null }): GraphicsLevel {
   if (device.asked && /^[0-3]$/.test(device.asked)) return Number(device.asked) as GraphicsLevel;
-  if (!device.touch) return 0;
+  const small = device.memory !== undefined && device.memory <= 4;
+  if (!device.touch) return small || (device.threads !== undefined && device.threads <= 4) ? 1 : 0;
   // (Firefox does not say how much memory there is, and is slow at drawing on every phone)
-  return device.firefox || (device.memory !== undefined && device.memory <= 4) ? 2 : 0;
+  return device.firefox || small ? 2 : 1;
 }
 
 /** Watches how long frames take. `note(ms, limit)` is true when the level should go down by one. */
@@ -59,6 +64,7 @@ const asked = inBrowser ? new URLSearchParams(window.location?.search ?? '').get
 let level = firstLevel({
   touch: inBrowser && !!window.matchMedia?.('(pointer: coarse)').matches,
   memory: inBrowser ? (navigator as { deviceMemory?: number }).deviceMemory : undefined,
+  threads: inBrowser ? navigator.hardwareConcurrency : undefined,
   firefox: inBrowser && /Firefox/.test(navigator.userAgent),
   asked,
 });

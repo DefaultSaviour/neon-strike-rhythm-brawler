@@ -16,8 +16,8 @@ import { UnlocksScreen } from './components/UnlocksScreen';
 import { OptionsScreen } from './components/OptionsScreen';
 import { StancesScreen } from './components/StancesScreen';
 import { EnemiesScreen } from './components/EnemiesScreen';
-import { preloadEnemySet, prepareColours, SILHOUETTE } from './components/heroSprites';
-import { enemySetColours, enemySetInUse } from './game/enemyStyles';
+import { forgetOthers, preloadEnemySet, prepareColours, SILHOUETTE } from './components/heroSprites';
+import { enemySetArt, enemySetColours, enemySetInUse } from './game/enemyStyles';
 import { FIGHTER_TIERS } from './game/fighterTier';
 import { RecordsScreen } from './components/RecordsScreen';
 import { BackdropScreen } from './components/BackdropScreen';
@@ -140,7 +140,10 @@ export default function App() {
   // ...and their colours, and your fighter's in every combo tier, before a song needs them
   const fighter = audioSettings.hero;
   useEffect(
-    () => prepareColours([...enemySetColours(enemySet).flatMap((e) => [e, { ...e, color: SILHOUETTE }]), ...FIGHTER_TIERS.map(({ color }) => ({ who: fighter, color }))]),
+    () => {
+      forgetOthers([fighter ?? '', ...enemySetArt(enemySet)]);
+      return prepareColours([...enemySetColours(enemySet).flatMap((e) => [e, { ...e, color: SILHOUETTE }]), ...FIGHTER_TIERS.map(({ color }) => ({ who: fighter, color }))]);
+    },
     [enemySet, fighter]
   );
 
@@ -566,6 +569,10 @@ export default function App() {
     handleStartGame,
   ]);
 
+  // A solid screen lies over the whole fight (the pause screen and an ad break let it show through)
+  const fightCovered =
+    showTrackSelect || showStudio || menuScreen !== null || gameStatus === 'MENU' || ((gameStatus === 'GAME_OVER' || gameStatus === 'CLEARED') && !adBreak);
+
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#060713] text-slate-100 select-none">
       {/* 60FPS Neon Vector Canvas Game Arena */}
@@ -577,7 +584,7 @@ export default function App() {
           <span className="on-mouse">↔ MAKE THE WINDOW WIDER</span>
         </div>
         <div className="game-box">
-          <NeonCanvas engine={engine} scanlines={audioSettings.scanlines} />
+          <NeonCanvas engine={engine} scanlines={audioSettings.scanlines} covered={fightCovered} />
 
           {/* In-Game HUD overlay */}
           {gameStatus === 'PLAYING' && (

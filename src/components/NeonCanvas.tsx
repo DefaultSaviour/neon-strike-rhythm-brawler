@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { GameEngine } from '../game/gameEngine';
 import { Point2D } from '../types/game';
-import { getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
+import { enemySetArt, enemySetInUse, getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
 import { audioEngine } from '../audio/audioEngine';
 import { beatPosition, beatPulse } from '../audio/beatGrid';
 import { BOSS_LOOKS, BOSS_SCALE, bossFigures, bossName, BossLook, fistPath, LOB_START_LIFT, shadowFistShown, WINDUP_BEATS } from '../game/boss';
@@ -14,7 +14,7 @@ import { enemyPoseFor } from '../game/customAnimation';
 import { getActiveAnimations } from '../game/animationLibrary';
 import { drawEnemyArt } from './enemyArt';
 import { drawLimpEnemy, drawWholeEnemy, onEnemyHead } from './enemySprites';
-import { drawHeroLoosePart, SILHOUETTE } from './heroSprites';
+import { drawHeroLoosePart, forgetOthers, SILHOUETTE } from './heroSprites';
 import { drawBackdropLayers } from './backdropArt';
 import { drawConveyors, drawPit } from './stageArt';
 import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawMeatHooks, drawStrawBurst, drawImpactRipple, drawShotFlash, drawSlashCrescent } from './fighterArt';
@@ -30,6 +30,8 @@ import { frameDue, glowsWhenFast, graphicsLevel, MOST_SPARKS, MOST_WRECKAGE, not
 interface NeonCanvasProps {
   engine: GameEngine;
   scanlines: boolean;
+  /** A menu lies over all of it: nothing needs to be drawn */
+  covered?: boolean;
 }
 
 /** How long a struck enemy flashes white before it is gone (ms) */
@@ -37,8 +39,10 @@ const HIT_FLASH_MS = 110;
 /** Depth of the conveyor floor behind the fighters' feet (world units) */
 const FLOOR_BACK = 34;
 
-export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => {
+export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines, covered = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const coveredNow = useRef(covered);
+  coveredNow.current = covered;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -48,11 +52,13 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
     if (!ctx) return;
     glowsWhenFast(ctx);
     const stagePictures = flatStage();
-    const prepare = scenePreparer();
+    const prepare = scenePreparer(drawDebrisList);
     let waiting: { go: () => void; since: number; asked: boolean } | null = null;
     engine.beforeStart = () =>
       new Promise((go) => {
         settleLevel();
+        // (those looked at in the menus)
+        forgetOthers([engine.hero.id, ...enemySetArt(enemySetInUse())]);
         if (graphicsLevel() === 0) return go();
         waiting?.go();
         waiting = { go, since: performance.now(), asked: false };
@@ -153,6 +159,14 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
         waiting = null;
       }
 
+      // Behind a menu nobody sees the fight: only the pictures of the next song are made
+      if (coveredNow.current && (!engine.isRunning || engine.paused)) {
+        setPictureZoom(1);
+        if (flat) prepare.work(engine, layout.scale * dpr, 18);
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+
       // Update engine physics (enemies, debris, conveyor belt forces)
       engine.update(dt, layout.worldHalfWidth);
 
@@ -249,7 +263,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
         drawHitLists(ctx, engine.hitLog, width, height, layout.horizonY - 10, heads - 24, layout.scale, readHud(timestamp));
       }
 
-      if (scanlines && !flat) {
+      if (scanlines && level < 2) {
         // (always the same picture: drawn once for each size)
         if (overlay.fit(canvas.width, canvas.height) && overlay.ctx) {
           overlay.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -259,8 +273,8 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       }
 
       setPictureZoom(1);
-      // The pictures of a song are made behind the menus, never in a song
-      if (flat && !engine.isRunning) prepare.work(engine, layout.scale * dpr, 18);
+      // The pictures of a song are made behind the menus, never in a song (paused, the screen may have changed its size)
+      if (flat && (!engine.isRunning || engine.paused)) prepare.work(engine, layout.scale * dpr, 18);
 
       if (readout) readout(ctx, height, timestamp, performance.now() - began, `level ${level}, ${canvas.width}x${canvas.height}, ${engine.debris.length} pieces`, engine.songTime);
 

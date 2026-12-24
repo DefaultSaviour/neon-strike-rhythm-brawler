@@ -3,6 +3,7 @@ import { FLOOR, type EnemyPose } from '../game/enemyMotion';
 import { enemyArtName } from '../game/enemyStyles';
 import { drawHeroPieceAt, drawHeroSpriteBody, heroPieceReady, heroDrawnArm, heroDrawnArmFrom, heroDrawnLeg, heroHeadMiddle, heroSpritesReady, heroStanding, heroTorsoPoint, SILHOUETTE } from './heroSprites';
 import { HERO_PARTS } from '../game/heroParts';
+import { paint, pixelsHere } from './pictures';
 
 /**
  * Enemies drawn from Gemini's art: cut into pieces and hung on the pose exactly like the fighters (heroSprites.ts;
@@ -214,7 +215,7 @@ export function drawWholeEnemy(ctx: Ctx, art: string, pose: EnemyPose, color: st
 }
 
 /** Limp enemies already drawn: one picture for each enemy, colour, view and size on the screen */
-const limpPictures = new Map<string, HTMLCanvasElement>();
+const limpPictures = new Map<string, CanvasImageSource>();
 /** Half the size of such a picture, in the enemy's own units (a limp body is long and thin) */
 const LIMP_BOX = { x: 64, y: 118 };
 
@@ -224,20 +225,14 @@ const LIMP_BOX = { x: 64, y: 118 };
  */
 export function drawLimpEnemy(ctx: Ctx, art: string, pose: EnemyPose, middle: { x: number; y: number }, color: string): boolean {
   if (!heroSpritesReady(art)) return false;
-  const m = ctx.getTransform();
-  // (its size on the screen, in steps: a little too big rather than blurred)
-  const size = Math.max(0.25, Math.ceil(Math.hypot(m.a, m.b) * 4) / 4);
+  // (its size on the screen, but for the camera's zoom at a blow: not another picture for that)
+  const size = pixelsHere(ctx);
   const key = [art, color, !!pose.facingCamera, size].join();
   let picture = limpPictures.get(key);
   if (!picture) {
-    picture = document.createElement('canvas');
-    picture.width = Math.ceil(LIMP_BOX.x * 2 * size);
-    picture.height = Math.ceil(LIMP_BOX.y * 2 * size);
-    const g = picture.getContext('2d');
-    if (!g) return drawWholeEnemy(ctx, art, pose, color);
-    g.scale(size, size);
-    g.translate(LIMP_BOX.x - middle.x, LIMP_BOX.y - middle.y);
-    drawWholeEnemy(g, art, pose, color);
+    const box = { x: middle.x - LIMP_BOX.x, y: middle.y - LIMP_BOX.y, w: LIMP_BOX.x * 2, h: LIMP_BOX.y * 2 };
+    picture = paint(box, size, (g) => drawWholeEnemy(g, art, pose, color), 'limp');
+    if (!picture) return drawWholeEnemy(ctx, art, pose, color);
     // (a window that keeps changing size would fill the memory)
     if (limpPictures.size > 60) limpPictures.clear();
     limpPictures.set(key, picture);

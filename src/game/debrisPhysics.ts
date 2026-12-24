@@ -633,6 +633,12 @@ const ITEM_LOOKS: Record<LooseItem, { half: number; radius: number; colours: str
   smoke: { half: 0, radius: 11, colours: ['#f2f4fc'] },
 };
 
+/** The colours of what comes off this enemy (their sparks have them too) */
+export function looseColours(who: string): string[] {
+  const items: LooseItem[] = VANISHES.has(who) ? ['star', 'log'] : (LOOSE_ITEMS[who] ?? []).map(([item]) => item);
+  return items.flatMap((item) => ITEM_LOOKS[item].colours);
+}
+
 /** Seconds a knocked-over enemy takes to go limp */
 export const LIMP_TIME = 0.3;
 

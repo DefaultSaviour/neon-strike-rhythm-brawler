@@ -481,9 +481,23 @@ export class GameEngine {
 
   /** Something the song has to wait for once it is loaded (a slow device's pictures: see prepareScene.ts) */
   public beforeStart: (() => Promise<void>) | null = null;
+  /** A song is loading */
+  private loading = false;
+  /** The player paused while it loaded: once loaded, the song waits for resume() */
+  private heldBack = false;
+  private letGo: (() => void) | null = null;
+
+  /** No song waits any more (called when another starts, and on the way out) */
+  private forgetLoading(loading: boolean) {
+    this.loading = loading;
+    this.heldBack = false;
+    this.letGo?.();
+    this.letGo = null;
+  }
 
   public async startSong(track: Track, practice = false) {
     const session = ++this.songSession;
+    this.forgetLoading(true);
     this.track = track;
     this.boss = null;
     this.returningFists = [];
@@ -524,6 +538,11 @@ export class GameEngine {
     if (session !== this.songSession) return;
     await this.beforeStart?.();
     if (session !== this.songSession) return;
+    if (this.heldBack) {
+      await new Promise<void>((go) => (this.letGo = go));
+      if (session !== this.songSession) return;
+    }
+    this.loading = false;
     this.isRunning = true;
 
     // Dev ?short: drop the notes after 2:00 and end the song there.
@@ -643,6 +662,7 @@ export class GameEngine {
 
   public stop() {
     this.songSession++;
+    this.forgetLoading(false);
     // Quitting part way through still counts the enemies beaten so far.
     if (this.isRunning) this.countRun(false, false, true);
     this.isRunning = false;
@@ -652,6 +672,8 @@ export class GameEngine {
 
   /** Freeze the song exactly where it is. Nothing is reset. */
   public pause() {
+    // (still loading: it would start behind the pause screen)
+    if (this.loading) this.heldBack = true;
     if (!this.isRunning || this.paused) return;
     this.paused = true;
     audioEngine.pause();
@@ -659,6 +681,12 @@ export class GameEngine {
 
   /** Carry on from where pause() stopped. */
   public resume() {
+    if (this.heldBack) {
+      this.heldBack = false;
+      this.letGo?.();
+      this.letGo = null;
+      return;
+    }
     if (!this.paused) return;
     this.paused = false;
     audioEngine.resume();
