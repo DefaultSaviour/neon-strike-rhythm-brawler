@@ -269,3 +269,19 @@ describe('practice mode', () => {
     expect(g.engine.practiceHits).toEqual([]);
   });
 });
+
+describe('the way he stands after a blow', () => {
+  // (he was drawn facing left in the pose for facing right: his head one way, his body the other)
+  it.each(['left', 'right'] as const)('to the %s: his pose is turned the way he faces', async (lane) => {
+    const g = await play([[2, lane], [30, 'right']]);
+    const { idlePose } = g.engine.hero;
+    g.press(2, lane);
+    g.advanceTo(8);
+    expect(g.engine.isAttacking).toBe(false);
+    expect(g.engine.bodyFacing).toBe(lane);
+    const now = g.engine.currentPose;
+    const [front, back, side] = lane === 'left' ? [now.rightFoot, now.leftFoot, -1] : [now.leftFoot, now.rightFoot, 1];
+    expect(front.x * side).toBeCloseTo(idlePose.leftFoot.x, 0);
+    expect(back.x * side).toBeCloseTo(idlePose.rightFoot.x, 0);
+  });
+});

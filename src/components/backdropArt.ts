@@ -382,7 +382,10 @@ function skylineCity(f: BackdropFrame) {
   ctx.fillStyle = '#140a28';
   for (const b of buildings) ctx.fillRect(b.x, hy - b.h, b.w, b.h);
   ctx.fillStyle = 'rgba(255, 180, 255, 0.22)';
-  for (const b of buildings) for (const [wx, wy] of b.windows) ctx.fillRect(wx, wy, 1.6 * s, 1.6 * s);
+  // (all in one go: one by one they were a quarter of all the drawing in a frame)
+  ctx.beginPath();
+  for (const b of buildings) for (const [wx, wy] of b.windows) ctx.rect(wx, wy, 1.6 * s, 1.6 * s);
+  ctx.fill();
   ctx.restore();
 }
 

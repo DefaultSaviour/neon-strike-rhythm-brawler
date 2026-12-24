@@ -13,6 +13,7 @@ import { getMoveForCombo, getOrientedPose } from '../game/animations';
 import { getHero, HeroDefinition, HeroId } from '../game/heroes';
 import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawSlashCrescent } from './fighterArt';
 import { bodyFill } from './neonBody';
+import { glowsWhenFast, pixelRatio } from './graphicsLevel';
 
 /**
  * Results-screen progress bar: a neon line the length of the song. Your fighter
@@ -54,12 +55,13 @@ export const RunProgressBar: React.FC<RunProgressBarProps> = ({ run, heroId, hid
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
 
     let dpr = 1;
     let width = 0;
     // Match the canvas to its on-screen width (it spans the screen, so it changes on resize or rotation)
     const fit = () => {
-      dpr = window.devicePixelRatio || 1;
+      dpr = pixelRatio();
       width = canvas.clientWidth || 400;
       canvas.width = width * dpr;
       canvas.height = HEIGHT * dpr;

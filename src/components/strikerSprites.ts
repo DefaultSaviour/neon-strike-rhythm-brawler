@@ -3,6 +3,8 @@ import { HERO_PARTS } from '../game/heroParts';
 import { STRIKER_SCARF } from '../game/strikerParts';
 import { heroHeadMiddle, heroSpritesReady, heroTorsoPoint } from './heroSprites';
 import { Pt } from './neonBody';
+import { graphicsLevel } from './graphicsLevel';
+import { drawPictureHere } from './pictures';
 
 /**
  * What only the Neon Striker has: his flowing headband and the gem in his chest plate that glows with the music. His
@@ -130,8 +132,23 @@ export function drawGemGlow(ctx: Ctx, pose: SkeletonPose, gemColor: string, faci
   const at = heroTorsoPoint('striker', pose, [torso.b[0] + GEM.x, torso.b[1] + GEM.y], facing);
   ctx.save();
   ctx.translate(at.x, at.y);
-  ctx.globalCompositeOperation = 'lighter';
   const r = 3 + 3.8 * pulse;
+  if (graphicsLevel() > 0) {
+    // (one picture, as bright and as big as it is just now)
+    ctx.globalAlpha *= Math.min(1, pulse);
+    ctx.scale(r / 7, r / 7);
+    drawPictureHere(ctx, `gem,${gemColor}`, { x: -7, y: -7, w: 14, h: 14 }, (p) => {
+      const [red, green, blue] = hexRgb(gemColor);
+      const light = p.createRadialGradient(0, 0, 0, 0, 0, 7);
+      light.addColorStop(0, `rgba(${red},${green},${blue},0.75)`);
+      light.addColorStop(1, `rgba(${red},${green},${blue},0)`);
+      p.fillStyle = light;
+      p.fillRect(-7, -7, 14, 14);
+    });
+    ctx.restore();
+    return;
+  }
+  ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
   const [cr, cg, cb] = hexRgb(gemColor);
   g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.55 * pulse})`);

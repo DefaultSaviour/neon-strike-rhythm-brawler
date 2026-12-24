@@ -6,6 +6,7 @@ import { type EnemySet, getEnemyStyle, withEnemySet } from '../../game/enemyStyl
 import type { EnemyTier, FrequencyBand } from '../../types/game';
 import { drawEnemyArt } from '../enemyArt';
 import { FOOT_ROOM } from './ui';
+import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
 
 type BeatNow = () => { beat: number; since: number; period: number };
 
@@ -55,9 +56,10 @@ function useMenuCanvas(ref: React.RefObject<HTMLCanvasElement | null>, beatNow: 
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const paint = () => {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w <= 0 || h <= 0) return;

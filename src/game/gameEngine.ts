@@ -128,6 +128,8 @@ export class GameEngine {
   public enemies: Enemy[] = [];
   public particles: Particle[] = [];
   public debris: DebrisPiece[] = [];
+  /** How much can fly about at once. A slow device gets less (see graphicsLevel.ts), and simpler physics. */
+  public limits = { debris: MAX_DEBRIS, particles: MAX_PARTICLES, simple: false };
   /** Half the visible screen width in world units, from the latest update() */
   private worldHalfWidth = 400;
   /** The hit lists up the sides of the screen (see hitLog) */
@@ -203,7 +205,7 @@ export class GameEngine {
   public paused: boolean = false;
 
   private callbacks: GameEngineCallbacks;
-  private isRunning: boolean = false;
+  public isRunning: boolean = false;
   private nextHitLogId: number = 1;
   private nextDebrisId: number = 1;
   private songSession: number = 0;
@@ -477,6 +479,9 @@ export class GameEngine {
     } catch {}
   }
 
+  /** Something the song has to wait for once it is loaded (a slow device's pictures: see prepareScene.ts) */
+  public beforeStart: (() => Promise<void>) | null = null;
+
   public async startSong(track: Track, practice = false) {
     const session = ++this.songSession;
     this.track = track;
@@ -504,6 +509,7 @@ export class GameEngine {
     this.isAttacking = false;
     this.strikeActive = false;
     this.playerOffsetX = 0;
+    this.bodyFacing = 'right';
     this.currentPose = { ...this.hero.idlePose };
     this.screenShake = 0;
     this.crowdPop = 0;
@@ -515,6 +521,8 @@ export class GameEngine {
 
     // Bundled tracks are charted from their audio on first play
     await audioEngine.prepareTrack(track);
+    if (session !== this.songSession) return;
+    await this.beforeStart?.();
     if (session !== this.songSession) return;
     this.isRunning = true;
 
@@ -878,7 +886,7 @@ export class GameEngine {
     this.debris.push(
       ...burstOrb({ x: at.x, y: at.y, color: look.color, accent: look.accent, power, count: 7 }, () => this.nextDebrisId++)
     );
-    trimDebris(this.debris, MAX_DEBRIS, this.worldHalfWidth);
+    trimDebris(this.debris, this.limits.debris, this.worldHalfWidth);
     boss.hurtAt = performance.now();
     boss.hurtSide = f.lane;
     boss.shownHp = Math.max(0, boss.shownHp - HP_PER_ATTACK);
@@ -929,7 +937,7 @@ export class GameEngine {
       () => this.nextDebrisId++
     );
     this.debris.push(...pieces);
-    trimDebris(this.debris, MAX_DEBRIS, this.worldHalfWidth);
+    trimDebris(this.debris, this.limits.debris, this.worldHalfWidth);
 
     const shakeMode = this.settings.screenShake || 'subtle';
     const shakeAmount = shakeMode === 'none' ? 0 : shakeMode === 'subtle' ? 0.5 : 1;
@@ -970,7 +978,7 @@ export class GameEngine {
     const judgementPower = judgement === 'PERFECT' ? 1.35 : judgement === 'GOOD' ? 1.1 : 0.9;
     // The longer the chain, the harder enemies are blown apart (see comboFx.ts).
     const comboPower = comboBlastPower(combo);
-    const extraShards = extraShardsForCombo(combo);
+    const extraShards = this.limits.simple ? 0 : extraShardsForCombo(combo);
 
     const pieces = shatterEnemy(
       {
@@ -991,7 +999,7 @@ export class GameEngine {
     this.debris.push(...pieces);
 
     // Too many pieces: drop fading and off-screen ones before the belt riders.
-    trimDebris(this.debris, MAX_DEBRIS, this.worldHalfWidth);
+    trimDebris(this.debris, this.limits.debris, this.worldHalfWidth);
   }
 
   /** A line in the hit list on that side of the screen. */
@@ -1180,6 +1188,7 @@ export class GameEngine {
       beltSpeed: this.beltSpeed(),
       gravity: DEBRIS_GRAVITY,
       halfWidth: worldHalfWidth,
+      ...(this.limits.simple && { substep: 1 / 90 }),
     };
     if (fxDt > 0) {
       const { impacts, sunk } = stepDebris(this.debris, world, fxDt);
@@ -1213,8 +1222,8 @@ export class GameEngine {
     if (this.hitLog.length > 0) this.hitLog = liveHitLog(this.hitLog, performance.now());
 
     // Keep the newest sparks if there are too many on screen.
-    if (this.particles.length > MAX_PARTICLES) {
-      this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+    if (this.particles.length > this.limits.particles) {
+      this.particles.splice(0, this.particles.length - this.limits.particles);
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -1243,7 +1252,9 @@ export class GameEngine {
     const sway = Math.sin(beatPos * Math.PI) * 1.5;
     // Some tiers have their own pose between attacks (The Stallion's skipping rope)
     const tierRest = getMoveForCombo(this.scoreState.combo, this.currentMoveIndex, this.hero.moves).restPose;
-    const restPose = idleBouncePose(tierRest ?? this.hero.idlePose, pulse, sway);
+    // (he stays turned the way he last struck, so his pose is turned that way too: a pose for facing right, drawn facing
+    // left, had his head one way and his body the other)
+    const restPose = idleBouncePose(getOrientedPose(tierRest ?? this.hero.idlePose, this.bodyFacing), pulse, sway);
 
     if (this.isAttacking) {
       const progress = (this.animClock - this.strikeStart) / this.strikeDuration;
@@ -1277,7 +1288,7 @@ export class GameEngine {
     }
 
     if (this.hero.trailingScarf) {
-      const facing = this.isAttacking && this.attackDirection === 'left' ? -1 : 1;
+      const facing = this.bodyFacing === 'left' ? -1 : 1;
       this.scarfPoints = trailingScarf(this.scarfPoints, this.currentPose.head, facing, this.animClock - this.scarfClock, beatPos * Math.PI);
       this.scarfClock = this.animClock;
       this.currentPose = { ...this.currentPose, scarf: this.scarfPoints };

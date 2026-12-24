@@ -15,8 +15,9 @@ import { UnlocksScreen } from './components/UnlocksScreen';
 import { OptionsScreen } from './components/OptionsScreen';
 import { StancesScreen } from './components/StancesScreen';
 import { EnemiesScreen } from './components/EnemiesScreen';
-import { preloadEnemySet } from './components/heroSprites';
-import { enemySetInUse } from './game/enemyStyles';
+import { preloadEnemySet, prepareColours, SILHOUETTE } from './components/heroSprites';
+import { enemySetColours, enemySetInUse } from './game/enemyStyles';
+import { FIGHTER_TIERS } from './game/fighterTier';
 import { RecordsScreen } from './components/RecordsScreen';
 import { BackdropScreen } from './components/BackdropScreen';
 import { UnlockTab, UnlockTabs } from './components/UnlockTabs';
@@ -126,12 +127,19 @@ export default function App() {
   useEffect(() => {
     if (import.meta.env.DEV) {
       (window as unknown as { __neonEngine?: GameEngine }).__neonEngine = engine;
+      (window as unknown as { __audioEngine?: typeof audioEngine }).__audioEngine = audioEngine;
     }
   }, [engine]);
 
   // The pictures of the enemies you play with (the other sets load when their tab shows them)
   const enemySet = enemySetInUse();
   useEffect(() => preloadEnemySet(enemySet), [enemySet]);
+  // ...and their colours, and your fighter's in every combo tier, before a song needs them
+  const fighter = audioSettings.hero;
+  useEffect(
+    () => prepareColours([...enemySetColours(enemySet).flatMap((e) => [e, { ...e, color: SILHOUETTE }]), ...FIGHTER_TIERS.map(({ color }) => ({ who: fighter, color }))]),
+    [enemySet, fighter]
+  );
 
   const refreshHighScores = useCallback(() => {
     setHighScores(engine.getAllHighScores());

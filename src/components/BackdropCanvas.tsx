@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { BackdropLayer } from '../game/backdrops';
 import { drawBackdropLayers } from './backdropArt';
+import { glowsWhenFast, pixelRatio } from './graphicsLevel';
 
 /** Draws a backdrop onto a canvas: animated (the live preview) or a still (a piece's thumbnail). */
 export const BackdropCanvas: React.FC<{ pieces: Record<BackdropLayer, string>; animated?: boolean; className?: string; dim?: boolean; closeUp?: boolean; stage?: boolean }> = ({
@@ -16,11 +17,12 @@ export const BackdropCanvas: React.FC<{ pieces: Record<BackdropLayer, string>; a
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    glowsWhenFast(ctx);
     let frame = 0;
     const draw = () => {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       if (canvas.width !== Math.round(w * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);

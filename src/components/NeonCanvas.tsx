@@ -20,6 +20,12 @@ import { drawConveyors, drawPit } from './stageArt';
 import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawMeatHooks, drawStrawBurst, drawImpactRipple, drawShotFlash, drawSlashCrescent } from './fighterArt';
 import { FIGHTER_TIERS, fighterTier, FighterTier } from '../game/fighterTier';
 import { bodyFill, drawNeonBody, neonHead, neonLimb, neonShape } from './neonBody';
+import { drawEnemyStep, newEnemyFrame } from './enemyFrames';
+import { flatFist, flatFloorShadow, flatSlash, flatParticles, flatShard, flatSmoke, flatStage, flatStrikeZones, flatTimingRing, latestPicture } from './flatScene';
+import { flatBoltTrail, flatLobTarget, flatPortal, flatReturning, flatRoar, flatWindup, flatWisp } from './flatBoss';
+import { drawPicture, setPictureDensity, setPictureZoom } from './pictures';
+import { scenePreparer, type Task } from './prepareScene';
+import { frameDue, glowsWhenFast, graphicsLevel, MOST_SPARKS, MOST_WRECKAGE, noteFrame, pixelRatio, settleLevel } from './graphicsLevel';
 
 interface NeonCanvasProps {
   engine: GameEngine;
@@ -37,8 +43,23 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    // (nothing shows through it: the page behind need not be blended in)
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
+    glowsWhenFast(ctx);
+    const stagePictures = flatStage();
+    const prepare = scenePreparer();
+    let waiting: { go: () => void; since: number; asked: boolean } | null = null;
+    engine.beforeStart = () =>
+      new Promise((go) => {
+        settleLevel();
+        if (graphicsLevel() === 0) return go();
+        waiting?.go();
+        waiting = { go, since: performance.now(), asked: false };
+      });
+    const bossBar = latestPicture();
+    const overlay = layerCanvas();
+    let dpr = pixelRatio();
 
     let animationFrameId: number;
     let lastTimestamp = performance.now();
@@ -48,7 +69,7 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
     let width = 1;
     let height = 1;
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
+      dpr = pixelRatio();
       const box = canvas.parentElement;
       width = Math.max(1, box ? box.clientWidth : window.innerWidth);
       height = Math.max(1, box ? box.clientHeight : window.innerHeight);
@@ -85,12 +106,52 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       return hud;
     };
 
-    const render = (timestamp: number) => {
-      const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
-      lastTimestamp = timestamp;
+    const readout = speedReadout();
 
-      const dpr = window.devicePixelRatio || 1;
+    const render = (timestamp: number) => {
+      if (!frameDue(timestamp - lastTimestamp)) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      const began = performance.now();
+      // (for the speed test on a phone: when each frame was drawn)
+      if (import.meta.env.DEV) (window as unknown as { __drawn?: number[] }).__drawn?.push(timestamp);
+      const dt = Math.min(0.1, (timestamp - lastTimestamp) / 1000);
+      // (only the fight counts: behind a menu, and while a song loads, the pictures are made and frames are slow)
+      if (engine.isRunning && engine.songTime > 2) noteFrame(timestamp - lastTimestamp);
+      lastTimestamp = timestamp;
+      // (a slow device goes down a level: fewer pixels from this frame on)
+      if (pixelRatio() !== dpr) resize();
+      if (!engine.isRunning) settleLevel();
+      const level = graphicsLevel();
+      engine.limits.debris = MOST_WRECKAGE[level];
+      engine.limits.particles = MOST_SPARKS[level];
+      engine.limits.simple = level >= 2;
+      newEnemyFrame();
+      // A slow device: everything from ready-made pictures
+      const flat = level > 0;
+
       const layout = computeArenaLayout(width, height);
+      setPictureDensity(layout.scale * dpr);
+
+      // A song waits until a slow device has made its pictures: nothing but that, and how far it is
+      if (waiting) {
+        prepare.work(engine, layout.scale * dpr, 0);
+        if (!waiting.asked) {
+          waiting.asked = true;
+          hudReadAt = -Infinity;
+          prepare.add(hitWordTasks(engine, width, height, layout, readHud(timestamp)));
+        }
+        prepare.work(engine, layout.scale * dpr, 60);
+        // (a picture that never comes must not keep the song waiting)
+        if (prepare.share() < 1 && performance.now() - waiting.since < 20000) {
+          drawGettingReady(ctx, dpr, width, height, prepare.share());
+          animationFrameId = requestAnimationFrame(render);
+          return;
+        }
+        waiting.go();
+        waiting = null;
+      }
 
       // Update engine physics (enemies, debris, conveyor belt forces)
       engine.update(dt, layout.worldHalfWidth);
@@ -116,11 +177,20 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       }
 
       // Screen-space backdrop (kept dim and distant so the fight stays readable)
-      drawBackdrop(ctx, layout, width, pulse, engine);
+      const key = `${engine.backdrop.sky},${engine.backdrop.centre},${engine.backdrop.skyline},${engine.backdrop.floor},${scanlines}`;
+      const ready = flat && stagePictures.backdrop(ctx, key, width, height, dpr, pulse, (g, beat) => {
+        g.fillStyle = '#060713';
+        g.fillRect(0, 0, width, height);
+        drawBackdrop(g, layout, width, beat, engine, 0.3);
+        // (one see-through sheet over the whole screen less in every frame)
+        if (scanlines) drawScanlines(g, width, height);
+      });
+      if (!ready) drawBackdrop(ctx, layout, width, pulse, engine);
 
       // World space: everything in the fight is drawn in world units, scaled to fit the screen.
       ctx.save();
       const zoom = 1 + engine.cameraKick.zoom;
+      setPictureZoom(zoom);
       ctx.translate(layout.originX, layout.originY);
       // Zoom punch is centred on the fighter's chest so it feels like the camera leans in.
       ctx.translate(0, -20 * layout.scale);
@@ -133,17 +203,24 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
 
       // The belts and the pit, styled to match the chosen floor (see stageArt)
       const stage = { ctx, halfW, top: FLOOR_Y - FLOOR_BACK, front: FLOOR_Y + 22, worldBottom, pitRadius: engine.pitRadius, conveyorOffset, pulse };
-      drawConveyors(stage, engine.backdrop.floor);
-      drawPit(stage, engine.backdrop.floor, FLOOR_Y);
+      if (flat) {
+        // (made for the widest view, which is the one without a zoom punch)
+        stagePictures.floor(ctx, { ...stage, halfW: layout.worldHalfWidth + 20 }, engine.backdrop.floor, layout.scale * dpr);
+      } else {
+        drawConveyors(stage, engine.backdrop.floor);
+        drawPit(stage, engine.backdrop.floor, FLOOR_Y);
+      }
       // Saw Face's top-level form: enemies on meat hooks, a static part of the stage behind the fight
       if (engine.hero.id === 'sawFace' && fighterTier(engine.scoreState.combo).ascended) drawMeatHooks(ctx, performance.now() / 1000);
-      drawTacticalStrikeZones(ctx, engine);
+      if (flat) flatStrikeZones(ctx, engine);
+      else drawTacticalStrikeZones(ctx, engine);
       drawFloorShadowsAndReflections(ctx, engine, halfW);
       drawDebrisPieces(ctx, engine);
       drawBoss(ctx, engine);
       drawFullSizedEnemies(ctx, engine, halfW, false);
       drawPlayer(ctx, engine);
-      drawParticles(ctx, engine);
+      if (flat) flatParticles(ctx, engine.particles);
+      else drawParticles(ctx, engine);
       // Boss fists go above the fighter and the effects: a big move must never hide one
       drawFullSizedEnemies(ctx, engine, halfW, true);
       drawReturningFists(ctx, engine);
@@ -157,17 +234,36 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       if (engine.crowdPop > 0) {
         drawCrowdPop(ctx, width, height, engine.crowdPop);
       }
-      drawBossBar(ctx, engine, width, height);
+      if (!flat) drawBossBar(ctx, engine, width, height);
+      else if (engine.boss && !engine.boss.ko) {
+        const high = Math.max(60, height * 0.2);
+        const { plan, ragedAt, shownHp, shownSideHp } = engine.boss;
+        const visible = bossFigures(plan, engine.songTime, engine.fistFlight)[0].visible;
+        const state = [plan.kind, !!ragedAt, Math.round(shownHp), Math.round(shownSideHp.left), Math.round(shownSideHp.right), visible, width, height, dpr].join();
+        bossBar(ctx, state, { x: width * 0.2, y: height - high, w: width * 0.6, h: high }, dpr, (g) => drawBossBar(g, engine, width, height));
+      }
       if (engine.hitLog.length > 0) {
         // Up from the horizon, and never down among the fighters' and enemies' heads
         const heads = layout.floorScreenY - FIGHTER_HEIGHT * layout.scale;
         drawHitLists(ctx, engine.hitLog, width, height, layout.horizonY - 10, heads - 24, layout.scale, readHud(timestamp));
       }
 
-      if (scanlines) {
-        drawScanlines(ctx, width, height);
+      if (scanlines && !flat) {
+        // (always the same picture: drawn once for each size)
+        if (overlay.fit(canvas.width, canvas.height) && overlay.ctx) {
+          overlay.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawScanlines(overlay.ctx, width, height);
+        }
+        ctx.drawImage(overlay.canvas, 0, 0, width, height);
       }
 
+      setPictureZoom(1);
+      // The pictures of a song are made behind the menus, never in a song
+      if (flat && !engine.isRunning) prepare.work(engine, layout.scale * dpr, 18);
+
+      if (readout) readout(ctx, height, timestamp, performance.now() - began, `level ${level}, ${canvas.width}x${canvas.height}, ${engine.debris.length} pieces`, engine.songTime);
+
+      if (import.meta.env.DEV) (window as unknown as { __codes?: number[][] }).__codes?.push([began, performance.now() - began]);
       animationFrameId = requestAnimationFrame(render);
     };
 
@@ -177,6 +273,8 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
       window.removeEventListener('resize', resize);
       watch?.disconnect();
       cancelAnimationFrame(animationFrameId);
+      engine.beforeStart = null;
+      waiting?.go();
     };
   }, [engine, scanlines]);
 
@@ -189,6 +287,108 @@ export const NeonCanvas: React.FC<NeonCanvasProps> = ({ engine, scanlines }) => 
 };
 
 // --- RENDER HELPERS ---
+
+/**
+ * Test builds only, with `?speed`, in the corner: frames a second, the game's own milliseconds in each, and how long the
+ * slowest 1% and 0.1% of the frames since the song began took (99% and 99.9% of them were quicker).
+ */
+function speedReadout() {
+  if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).has('speed')) return null;
+  let from = 0;
+  let frames = 0;
+  let code = 0;
+  let worst = 0;
+  let last = 0;
+  let text = '';
+  let gaps: number[] = [];
+  return (ctx: CanvasRenderingContext2D, height: number, now: number, ms: number, about: string, songTime: number) => {
+    frames++;
+    if (songTime < 1) gaps = [];
+    else if (now - last < 2000) gaps.push(now - last);
+    code += ms;
+    worst = Math.max(worst, now - last);
+    last = now;
+    if (now - from > 2000) {
+      const sorted = [...gaps].sort((a, b) => a - b);
+      const at = (share: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))].toFixed(0) : '-');
+      text = `${((frames * 1000) / (now - from)).toFixed(0)} fps | 99%: ${at(0.99)} ms | 99.9%: ${at(0.999)} ms | worst now ${worst.toFixed(0)} ms | code ${(code / frames).toFixed(1)} ms | ${about}`;
+      from = now;
+      frames = code = worst = 0;
+    }
+    ctx.save();
+    ctx.font = '700 13px monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, 8, height - 8);
+    ctx.restore();
+  };
+}
+
+/** While a slow device makes the pictures of a song: how far it is */
+function drawGettingReady(ctx: CanvasRenderingContext2D, dpr: number, width: number, height: number, share: number) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#060713';
+  ctx.fillRect(0, 0, width, height);
+  const w = Math.min(360, width * 0.5);
+  const x = (width - w) / 2;
+  const y = height * 0.6;
+  ctx.fillStyle = '#ffe600';
+  ctx.font = `italic ${Math.max(18, Math.round(height * 0.07))}px ${ARCADE_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('GETTING READY', width / 2, y - 14);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1b1b29';
+  ctx.fillRect(x, y, w, 10);
+  ctx.fillStyle = '#ffe600';
+  ctx.fillRect(x, y, w * share, 10);
+}
+
+/** The words of every hit there can be ("PERFECT FLYING KNEE"), written once each where nobody sees them */
+function hitWordTasks(engine: GameEngine, width: number, height: number, layout: ArenaLayout, hud: HudBox | null): Task[] {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return [];
+  const heads = layout.floorScreenY - FIGHTER_HEIGHT * layout.scale;
+  const say = (line: Pick<HitLogEntry, 'text' | 'detail' | 'move'>) => () => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    drawHitLists(g, [{ ...line, id: 0, lane: 'left', at: performance.now() }], width, height, layout.horizonY - 10, heads - 24, layout.scale, hud);
+  };
+  return [
+    () => drawCrowdPop(g, 256, 256, 1),
+    // What only comes at the end: the K.O. stamp, and the shadow of your own fighter
+    () => {
+      setPictureDensity(layout.scale * pixelRatio());
+      g.setTransform(1, 0, 0, 1, 128, 128);
+      drawKoStamp(g, BOSS_LOOKS.leaper.accent);
+    },
+    () => {
+      const size = layout.scale * pixelRatio() * BOSS_SCALE;
+      g.setTransform(size, 0, 0, size, 128, 128);
+      drawFighter(g, engine.hero.idlePose, { tier: SHADOW_TIER, facing: 1, time: 0, hero: engine.hero.id });
+    },
+    say({ text: 'MISS' }),
+    ...engine.hero.moves.flatMap(({ name: move }) => [say({ text: 'PERFECT', move }), ...(['EARLY', 'LATE'] as const).flatMap((detail) => [say({ text: 'GOOD', detail, move }), say({ text: 'OK', detail, move })])]),
+  ];
+}
+
+/** A canvas nobody sees, as big as the game's. `fit` is true when it had to be made that size, so it is empty. */
+function layerCanvas() {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (ctx) glowsWhenFast(ctx);
+  let made = false;
+  return {
+    canvas,
+    ctx,
+    fit(w: number, h: number) {
+      if (made && canvas.width === w && canvas.height === h) return false;
+      made = true;
+      canvas.width = w;
+      canvas.height = h;
+      return true;
+    },
+  };
+}
 
 function colorWithAlpha(hex: string, alpha: number): string {
   if (hex.startsWith('#') && hex.length === 7) {
@@ -216,7 +416,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /** The distant backdrop: the player's chosen sky, centrepiece, skyline and floor (see backdropArt). */
-function drawBackdrop(ctx: CanvasRenderingContext2D, layout: ArenaLayout, width: number, pulse: number, engine: GameEngine) {
+function drawBackdrop(ctx: CanvasRenderingContext2D, layout: ArenaLayout, width: number, pulse: number, engine: GameEngine, bass = audioEngine.bassMeter) {
   drawBackdropLayers(
     {
       ctx,
@@ -226,7 +426,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, layout: ArenaLayout, width:
       s: layout.scale,
       beltTop: layout.originY + (FLOOR_Y - FLOOR_BACK) * layout.scale,
       pulse,
-      bass: audioEngine.bassMeter,
+      bass,
       time: performance.now() / 1000,
     },
     engine.backdrop
@@ -293,6 +493,10 @@ function drawTimingRings(ctx: CanvasRenderingContext2D, engine: GameEngine) {
     const progress = Math.max(0, remaining / lead);
     const r = baseR + progress * 36;
     const color = lane === 'left' ? '#00f3ff' : '#ff007f';
+    if (graphicsLevel() > 0) {
+      flatTimingRing(ctx, lane, cx, cy, progress, Math.abs(remaining) < HIT_WINDOWS.PERFECT);
+      continue;
+    }
 
     ctx.strokeStyle = colorWithAlpha(color, 0.75 + (1 - progress) * 0.25);
     ctx.shadowColor = color;
@@ -317,6 +521,7 @@ function drawFloorShadowsAndReflections(ctx: CanvasRenderingContext2D, engine: G
   ctx.save();
 
   const shadow = (x: number, color: string, w: number) => {
+    if (graphicsLevel() > 0) return flatFloorShadow(ctx, x, color, w);
     const g = ctx.createRadialGradient(x, FLOOR_Y + 2, 1, x, FLOOR_Y + 2, w);
     g.addColorStop(0, colorWithAlpha(color, 0.5));
     g.addColorStop(0.6, 'rgba(0, 0, 0, 0.3)');
@@ -370,7 +575,8 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
 
     // Same solid-neon look as the bodies they came from. Fresh pieces glow
     // white-hot and cool down to the enemy's colour.
-    const outline = whiteHot ? heatColor(p.color, p.heat * 0.85) : p.color;
+    const flat = graphicsLevel() > 0;
+    const outline = whiteHot && !flat ? heatColor(p.color, p.heat * 0.85) : p.color;
     // Only fresh (hot) pieces glow; cooled pieces stay quiet in the background.
     const glow = p.heat > 0.15 ? 6 + p.heat * 14 : 0;
     const fill = bodyFill(p.color);
@@ -380,7 +586,10 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
     } else if (p.body && drawKnockedOver(ctx, p, whiteHot ? p.heat : 0)) {
       // (the whole enemy)
     } else if (p.role in LOOSE_ITEMS) {
-      drawLooseBit(ctx, p, p.role as keyof typeof LOOSE_ITEMS);
+      const item = p.role as keyof typeof LOOSE_ITEMS;
+      const reach = (p.halfLength + p.radius) * 2.4 + 2;
+      if (flat) drawPicture(ctx, `loose,${item},${p.color},${p.accent},${p.radius.toFixed(1)},${p.halfLength.toFixed(1)}`, { x: -reach, y: -reach, w: reach * 2, h: reach * 2 }, (g) => drawLooseBit(g, p, item));
+      else drawLooseBit(ctx, p, item);
     } else if (p.shape === 'circle') {
       neonHead(ctx, { x: 0, y: 0 }, p.radius, { color: outline, glow });
       ctx.fillStyle = '#ffffff';
@@ -397,6 +606,8 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
         ctx.arc(p.halfLength, 0, p.radius * 1.05, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (flat) {
+      flatShard(ctx, p);
     } else {
       const sz = p.halfLength;
       neonShape(ctx, [{ x: -sz, y: -sz * 0.5 }, { x: sz, y: 0 }, { x: -sz * 0.5, y: sz }], outline, glow);
@@ -404,7 +615,8 @@ export function drawDebrisList(ctx: CanvasRenderingContext2D, pieces: DebrisPiec
 
     ctx.restore();
   }
-  drawSmoke(ctx, smoke);
+  if (graphicsLevel() > 0) flatSmoke(ctx, smoke);
+  else drawSmoke(ctx, smoke);
 
   ctx.restore();
 }
@@ -667,7 +879,7 @@ function drawDebrisArt(ctx: CanvasRenderingContext2D, art: NonNullable<DebrisPie
   ctx.shadowBlur = 0;
   ctx.scale(art.scale, art.scale);
   const drawn = drawHeroLoosePart(ctx, art.who, art.part, color, art.flip);
-  if (drawn && heat > 0.05) {
+  if (drawn && heat > 0.05 && graphicsLevel() < 2) {
     ctx.globalAlpha *= heat * 0.85;
     drawHeroLoosePart(ctx, art.who, art.part, SILHOUETTE, art.flip);
   }
@@ -763,6 +975,8 @@ function drawBoss(ctx: CanvasRenderingContext2D, engine: GameEngine) {
       frontHand: { x: base.frontHand.x + 26 * punch, y: base.frontHand.y - 10 * punch },
     };
 
+    if (graphicsLevel() > 0) flatFloorShadow(ctx, fig.x, look.color, 70, fig.fade * (1 - Math.min(1, fig.lift / 200)));
+    else {
     ctx.save();
     // A glow on the floor under it (fades as it lifts off)
     const glow = ctx.createRadialGradient(fig.x, FLOOR_Y + 2, 2, fig.x, FLOOR_Y + 2, 70);
@@ -773,6 +987,7 @@ function drawBoss(ctx: CanvasRenderingContext2D, engine: GameEngine) {
     ctx.ellipse(fig.x, FLOOR_Y + 2, 70, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+    }
 
     // Speed trail: fading copies behind the Volt Runner while it sprints
     if (fig.running) {
@@ -856,7 +1071,7 @@ function drawShadowFighter(
 
   // Your pose, turned to face the middle from its side
   const pose = engine.currentPose;
-  const poseFacing: 1 | -1 = engine.attackDirection === 'left' ? -1 : 1;
+  const poseFacing: 1 | -1 = engine.bodyFacing === 'left' ? -1 : 1;
   l.setTransform(m.a, m.b, m.c, m.d, m.e - left, m.f - top);
   l.translate(x, -lift);
   l.translate(0, FLOOR_Y);
@@ -902,6 +1117,7 @@ function drawShadowFighter(
 
 /** A rift opening on the floor where the Shadow Fighter is about to step out: a dark oval, ringed in its colour. */
 function drawPortal(ctx: CanvasRenderingContext2D, x: number, u: number, look: BossLook, time: number) {
+  if (graphicsLevel() > 0) return flatPortal(ctx, x, u, look, time);
   const open = 1 - Math.pow(1 - u, 2);
   const cy = FLOOR_Y - 125;
   const ry = 135 * open;
@@ -946,6 +1162,7 @@ function drawPortal(ctx: CanvasRenderingContext2D, x: number, u: number, look: B
 
 /** A fist gathering in the boss's hand for the beat before it's thrown: sparks pull in and it swells. */
 function drawWindup(ctx: CanvasRenderingContext2D, x: number, y: number, charge: number, look: BossLook, time: number) {
+  if (graphicsLevel() > 0) return flatWindup(ctx, x, y, charge, look, time, FIST_START_RADIUS);
   const r = FIST_START_RADIUS * Math.pow(charge, 0.7);
   ctx.save();
   ctx.lineCap = 'round';
@@ -980,6 +1197,7 @@ function drawWindup(ctx: CanvasRenderingContext2D, x: number, y: number, charge:
 
 /** Rings bursting off a boss as it gets angry. */
 function drawRoar(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, look: BossLook) {
+  if (graphicsLevel() > 0) return flatRoar(ctx, x, y, u, look);
   ctx.save();
   ctx.strokeStyle = '#ffffff';
   ctx.shadowColor = look.color;
@@ -1083,7 +1301,14 @@ function drawBossFist(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: GameE
   // A lob shows where it will come down: a target on the far side's strike line
   if (move === 'lob' && !flash) drawLobTarget(ctx, enemy, engine, u, look);
   if (move === 'bolt' && !flash) drawBoltTrail(ctx, enemy, engine, y, look);
-  else if (!flash) {
+  if (graphicsLevel() > 0) {
+    const from = fistPath(kind, move, enemy.lane, engine.hitLineOffset, 1 - u + 0.08);
+    const back = move === 'bolt' || flash ? null : Math.atan2(-6 - from.lift - y, from.x - enemy.x);
+    flatFist(ctx, enemy.x, y, r, u, { outer, core, glow: flash ? '#ffffff' : look.accent, tail: look.color }, back, engine.songTime * 9 + enemy.targetTime * 3);
+    ctx.restore();
+    return;
+  }
+  if (move !== 'bolt' && !flash) {
     // The tail streams back along the way it came
     const back = fistPath(kind, move, enemy.lane, engine.hitLineOffset, 1 - u + 0.08);
     let dx = back.x - enemy.x;
@@ -1132,6 +1357,7 @@ function drawBossFist(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: GameE
 
 /** A Shadow Fighter fist while it's hidden: a faint, flickering wisp of dark smoke with a thin rim. */
 function drawShadowWisp(ctx: CanvasRenderingContext2D, enemy: Enemy, y: number, r: number, look: BossLook, time: number, amount: number) {
+  if (graphicsLevel() > 0) return flatWisp(ctx, enemy, y, r, look, time, amount);
   const away = enemy.lane === 'left' ? -1 : 1;
   const flicker = 0.75 + 0.25 * Math.sin(time * 23 + enemy.targetTime * 5);
   ctx.save();
@@ -1152,6 +1378,7 @@ function drawShadowWisp(ctx: CanvasRenderingContext2D, enemy: Enemy, y: number, 
 
 /** A Volt Runner bolt: a jagged streak of lightning trailing back toward where it came from, flickering. */
 function drawBoltTrail(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: GameEngine, y: number, look: BossLook) {
+  if (graphicsLevel() > 0) return flatBoltTrail(ctx, enemy, engine.songTime, y, look);
   const away = enemy.lane === 'left' ? -1 : 1;
   const seed = Math.floor(engine.songTime * 30) + enemy.targetTime * 7;
   ctx.save();
@@ -1178,6 +1405,7 @@ function drawBoltTrail(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: Game
 
 /** Where a lobbed fist will land: a spinning target on that side's strike line, tightening as it falls. */
 function drawLobTarget(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: GameEngine, u: number, look: BossLook) {
+  if (graphicsLevel() > 0) return flatLobTarget(ctx, enemy.lane, engine.hitLineOffset, engine.songTime, u, look);
   const x = (enemy.lane === 'left' ? -1 : 1) * engine.hitLineOffset;
   const y = -6;
   const r = 30 - 12 * u;
@@ -1216,6 +1444,10 @@ function drawReturningFists(ctx: CanvasRenderingContext2D, engine: GameEngine) {
     const p = engine.returnedFistPosition(f, now);
     const back = engine.returnedFistPosition(f, now - 45);
     const r = 9 + 4 * Math.sin(p.u * Math.PI);
+    if (graphicsLevel() > 0) {
+      flatReturning(ctx, p.x, p.y, back.x, back.y, r, heatColor(look.accent, 0.6), look);
+      continue;
+    }
     const tail = ctx.createLinearGradient(p.x, p.y, back.x, back.y);
     tail.addColorStop(0, colorWithAlpha('#ffffff', 0.9));
     tail.addColorStop(1, colorWithAlpha(look.accent, 0));
@@ -1243,6 +1475,27 @@ function drawReturningFists(ctx: CanvasRenderingContext2D, engine: GameEngine) {
 /** The arcade font for big canvas text (as on the menus), with fallbacks while it loads */
 const ARCADE_FONT = 'Anton, Impact, "Arial Narrow", sans-serif';
 
+function drawKoStamp(ctx: CanvasRenderingContext2D, gold: string) {
+  drawPicture(ctx, `ko,${document.fonts?.check(`italic 64px ${ARCADE_FONT}`) ?? true}`, { x: -110, y: -84, w: 220, h: 116 }, (g) => writeKo(g, gold));
+}
+
+function writeKo(g: CanvasRenderingContext2D, gold: string) {
+  g.font = `italic 64px ${ARCADE_FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  // The split-colour shadow of the menus' titles, then a hard black drop
+  g.fillStyle = '#000000';
+  g.fillText('K.O.!', 0, 6);
+  g.fillStyle = '#ff1f6d';
+  g.fillText('K.O.!', 3, 0);
+  g.fillStyle = '#00e5ff';
+  g.fillText('K.O.!', -3, 0);
+  g.fillStyle = gold;
+  g.shadowColor = gold;
+  g.shadowBlur = 24;
+  g.fillText('K.O.!', 0, 0);
+}
+
 /** The K.O. stamp over the fight when the boss falls: slams in big and tilted, like the menus' stamps. */
 function drawBossKo(ctx: CanvasRenderingContext2D, engine: GameEngine) {
   const boss = engine.boss;
@@ -1258,20 +1511,8 @@ function drawBossKo(ctx: CanvasRenderingContext2D, engine: GameEngine) {
   ctx.rotate((-6 * Math.PI) / 180);
   ctx.scale(slam + age * 0.03, slam + age * 0.03);
   ctx.globalAlpha = Math.min(1, age / 0.1, (2.4 - age) / 0.4);
-  ctx.font = `italic 64px ${ARCADE_FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  // The split-colour shadow of the menus' titles, then a hard black drop
-  ctx.fillStyle = '#000000';
-  ctx.fillText('K.O.!', 0, 6);
-  ctx.fillStyle = '#ff1f6d';
-  ctx.fillText('K.O.!', 3, 0);
-  ctx.fillStyle = '#00e5ff';
-  ctx.fillText('K.O.!', -3, 0);
-  ctx.fillStyle = gold;
-  ctx.shadowColor = gold;
-  ctx.shadowBlur = 24;
-  ctx.fillText('K.O.!', 0, 0);
+  if (graphicsLevel() > 0) drawKoStamp(ctx, gold);
+  else writeKo(ctx, gold);
   ctx.restore();
 }
 
@@ -1328,11 +1569,13 @@ function drawBossBar(ctx: CanvasRenderingContext2D, engine: GameEngine, width: n
   const barH = Math.max(10, 3.2 * u);
   const y = height - Math.max(12, 3.6 * u) - barH;
   const cut = barH * 0.8;
-  const recentlyHurt = now - boss.hurtAt < 90;
+  // (on a slow device each look of the bar is a picture of its own: no white blink for every blow)
+  const recentlyHurt = now - boss.hurtAt < 90 && graphicsLevel() === 0;
 
   const bar = (x: number, barW: number, share: number, hurt: boolean, hp: number, key: string) => {
     const shown = Math.max(0, Math.min(1, share));
-    const trail = trailFor(`${boss.plan.kind}:${key}`, shown, now);
+    // (a slow device has a picture of the bar for each blow: nothing drains in between)
+    const trail = graphicsLevel() > 0 ? shown : trailFor(`${boss.plan.kind}:${key}`, shown, now);
     // The frame: a black slab a little bigger than the bar, with the boss's accent edge
     const pad = Math.max(2, 0.5 * u);
     ctx.fillStyle = 'rgba(5, 5, 12, 0.9)';
@@ -1481,6 +1724,10 @@ function drawEnemyFigure(ctx: CanvasRenderingContext2D, enemy: Enemy, engine: Ga
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    if (graphicsLevel() > 0 && !opts.flash && drawEnemyStep(ctx, engine.enemyMotion, phase, band, tier, { main: mainColor, accent })) {
+      ctx.restore();
+      return;
+    }
     const pose = enemyPoseFor(engine.enemyMotion, phase, band, tier, getActiveAnimations());
     drawEnemyArt(ctx, pose, band, tier, { main: mainColor, accent }, phase, !!opts.flash);
 
@@ -1499,7 +1746,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, engine: GameEngine) {
   ctx.translate(engine.playerOffsetX, 0);
 
   // Cyber ghost afterimage while attacking (Cyber Ninja tier and up)
-  if (tier.ghost && engine.isAttacking) {
+  // (not on a slow device: 13 lines that change in every move)
+  if (tier.ghost && engine.isAttacking && graphicsLevel() === 0) {
     ctx.save();
     applyHeroBuild(ctx, engine.hero.id, facing, true, tier.ascended);
     ctx.globalAlpha = 0.28;
@@ -1548,7 +1796,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, engine: GameEngine) {
   if (pose.bladeSlash && engine.strikeActive) {
     ctx.save();
     applyHeroBuild(ctx, engine.hero.id, facing, true, tier.ascended);
-    drawSlashCrescent(ctx, pose.bladeSlash);
+    if (graphicsLevel() > 0) flatSlash(ctx, pose.bladeSlash);
+    else drawSlashCrescent(ctx, pose.bladeSlash);
     drawShotFlash(ctx, pose, facing, engine.hero.id);
     if (engine.hero.id === 'theOne') drawImpactRipple(ctx, pose);
     if (engine.hero.id === 'scarecrow') {
@@ -1610,6 +1859,21 @@ function drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine) {
   ctx.restore();
 }
 
+const widthsKnown = new Map<string, number>();
+
+/** How wide a text is. The same few words come again and again, and measuring them is slow on a cheap phone. */
+function textWidth(ctx: CanvasRenderingContext2D, font: string, text: string): number {
+  const key = `${font}|${text}|${document.fonts?.check(font) ?? true}`;
+  let w = widthsKnown.get(key);
+  if (w === undefined) {
+    if (widthsKnown.size > 500) widthsKnown.clear();
+    ctx.font = font;
+    w = ctx.measureText(text).width;
+    widthsKnown.set(key, w);
+  }
+  return w;
+}
+
 /**
  * The hit lists up the sides (see hitLog): left-lane hits on the left,
  * right-lane hits on the right. The newest line comes in at the bottom with
@@ -1619,6 +1883,9 @@ function drawParticles(ctx: CanvasRenderingContext2D, engine: GameEngine) {
 function drawHitLists(ctx: CanvasRenderingContext2D, log: HitLogEntry[], width: number, height: number, horizon: number, lowest: number, scale: number, hud: HudBox | null) {
   const area = hitLogArea(width, height, horizon, lowest, scale, hud);
   const now = performance.now();
+  // (its pictures are in CSS pixels, not in the fight's units)
+  const flat = graphicsLevel() > 0;
+  if (flat) setPictureDensity(pixelRatio());
   // Never smaller than this, even on a phone
   const big = Math.max(11, Math.round(area.lineH * 0.74));
   const small = Math.max(11, Math.round(area.lineH * 0.52));
@@ -1647,35 +1914,40 @@ function drawHitLists(ctx: CanvasRenderingContext2D, log: HitLogEntry[], width: 
       ];
       if (e.detail) parts.push({ text: e.detail, font: `800 ${small}px "JetBrains Mono", monospace`, fill: e.detail === 'EARLY' ? '#7dd3fc' : '#fda4af', glow: false });
       if (e.move) parts.push({ text: e.move.toUpperCase(), font: `800 ${small + 1}px "Outfit", sans-serif`, fill: '#e2e8f0', glow: false });
-      const widths = parts.map((p) => {
-        ctx.font = p.font;
-        return ctx.measureText(p.text).width;
-      });
+      const widths = parts.map((p) => textWidth(ctx, p.font, p.text));
       const total = widths.reduce((a, w) => a + w, 0) + gap * (parts.length - 1);
       const squeeze = Math.min(1, area.maxWidth / total);
+      const writeLine = (g: CanvasRenderingContext2D, strength: number) => {
+        let x = 0;
+        parts.forEach((p, k) => {
+          g.font = p.font;
+          g.fillStyle = p.fill;
+          g.shadowColor = p.fill;
+          g.shadowBlur = p.glow ? 14 : 0;
+          g.globalAlpha = strength;
+          g.fillText(p.text, x, 0);
+          if (p.glow) {
+            // A white-hot core on the judgement word, like the old pop-up
+            g.shadowBlur = 0;
+            g.globalAlpha = strength * 0.55;
+            g.fillStyle = '#ffffff';
+            g.fillText(p.text, x, 0);
+          }
+          x += widths[k] + gap;
+        });
+      };
       const pop = slot === 0 ? 1 + 0.18 * (1 - smoothstep(0, 0.15, age)) : 1;
       const left = lane === 'left' ? area.leftX : area.rightX - total * squeeze * pop;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(left, y);
       ctx.scale(squeeze * pop, pop);
-      let x = 0;
-      parts.forEach((p, k) => {
-        ctx.font = p.font;
-        ctx.fillStyle = p.fill;
-        ctx.shadowColor = p.fill;
-        ctx.shadowBlur = p.glow ? 14 : 0;
-        ctx.fillText(p.text, x, 0);
-        if (p.glow) {
-          // A white-hot core on the judgement word, like the old pop-up
-          ctx.shadowBlur = 0;
-          ctx.globalAlpha = alpha * 0.55;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(p.text, x, 0);
-          ctx.globalAlpha = alpha;
-        }
-        x += widths[k] + gap;
-      });
+      if (flat) {
+        // (made again once its letters have loaded)
+        const box = { x: -16, y: -big - 8, w: total + 32, h: big + 24 };
+        const letters = parts.every((p) => document.fonts?.check(p.font) ?? true);
+        drawPicture(ctx, `line,${big},${letters},${parts.map((p) => p.text + p.fill).join()}`, box, (g) => writeLine(g, 1));
+      } else writeLine(ctx, alpha);
       ctx.restore();
     }
   }
@@ -1684,6 +1956,20 @@ function drawHitLists(ctx: CanvasRenderingContext2D, log: HitLogEntry[], width: 
 
 /** The crowd pops after a slam: a brief white glow round the edges of the screen. */
 function drawCrowdPop(ctx: CanvasRenderingContext2D, width: number, height: number, amount: number) {
+  if (graphicsLevel() > 0) {
+    ctx.save();
+    ctx.globalAlpha = amount;
+    ctx.scale(width / 200, height / 100);
+    drawPicture(ctx, 'crowd', { x: 0, y: 0, w: 200, h: 100 }, (g) => {
+      const fade = g.createRadialGradient(100, 50, 40, 100, 50, 150);
+      fade.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      fade.addColorStop(1, 'rgba(255, 255, 255, 0.4)');
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 200, 100);
+    });
+    ctx.restore();
+    return;
+  }
   const g = ctx.createRadialGradient(
     width / 2,
     height / 2,

@@ -2,7 +2,9 @@ import { SkeletonPose } from '../types/game';
 import { HAND_PART_NAMES, HandPartName, HERO_PARTS, HERO_PART_NAMES, HeroPart, HeroPartName, TOP_PART_NAMES, TopPartName } from '../game/heroParts';
 import { ENEMY_SETS, EnemySet, enemySetArt } from '../game/enemyStyles';
 import { Pt } from './neonBody';
-import { recolourCyan } from './propSprites';
+import { graphicsLevel } from './graphicsLevel';
+import { type Box, count, drawPictureHere } from './pictures';
+import { finished, recolourCyan } from './propSprites';
 
 /**
  * Fighters drawn from Gemini's art (every fighter listed in heroParts.ts; the
@@ -71,10 +73,55 @@ export function preloadEnemySet(set: EnemySet) {
   for (const who of enemySetArt(set)) load(who);
 }
 
+/** True once the whole picture has come */
+const pictureIn = (img?: HTMLImageElement) => !!img && img.complete && img.naturalWidth > 0;
+
+/** These parts in these colours, one task for each: false while its picture is loading */
+export function colourTasks(jobs: { who: string; color: string }[]): (() => boolean)[] {
+  return jobs
+    .filter((j) => hasHeroSprites(j.who))
+    .flatMap(({ who, color }) =>
+      [...(load(who)?.images ?? [])].map(([name, img]) => () => {
+        // (all of the picture: its size is known long before the rest of it has come, and a colour made from half a picture
+        // stays half a picture)
+        if (!img.complete) return false;
+        // (a picture that failed to load has no colours to make)
+        if (!pictureIn(img)) return true;
+        partIn(who, name, color);
+        if (wantsHalves()) for (const times of [1, 2]) halved(who, name, color, times);
+        return true;
+      })
+    );
+}
+
+/**
+ * Give these parts their colours now, one at a time in the quiet moments, not in the frame that first shows them: a whole
+ * enemy or a new combo tier at once is a jerk in the middle of a song. (A slow device does it before the song: see
+ * prepareScene.ts.) Returns a way to stop.
+ */
+export function prepareColours(jobs: { who: string; color: string }[]): () => void {
+  const left = colourTasks(jobs);
+  let timer = 0;
+  let waited = 0;
+  const next = () => {
+    if (graphicsLevel() > 0) return;
+    if (left[0]?.()) left.shift();
+    else if (++waited > 300) return; // (a picture that never comes)
+    if (left.length > 0) timer = window.setTimeout(next, 25);
+  };
+  timer = window.setTimeout(next, 500);
+  return () => window.clearTimeout(timer);
+}
+
 /** True once every part of this fighter has loaded. */
 export function heroSpritesReady(hero: string | undefined): hero is string {
   if (!hasHeroSprites(hero)) return false;
   return load(hero)?.count === HERO_PART_NAMES.length;
+}
+
+/** True once every picture there is of this one has come, its wings and front view too (or has failed) */
+export function heroPicturesAllIn(hero: string): boolean {
+  return heroSpritesReady(hero) && [...loaded.get(hero)!.images.values()].every((img) => img.complete);
 }
 
 /** World units per picture pixel across a part. */
@@ -118,7 +165,7 @@ export function drawAtHeadPoint(ctx: Ctx, hero: string, pose: SkeletonPose, faci
 
 /** In place of a colour: the whole part solid white (an enemy the instant it is struck) */
 export const SILHOUETTE = 'silhouette';
-const silhouettes = new Map<string, HTMLCanvasElement>();
+const silhouettes = new Map<string, CanvasImageSource>();
 
 function silhouette(img: HTMLImageElement, key: string): CanvasImageSource {
   const had = silhouettes.get(key);
@@ -126,14 +173,16 @@ function silhouette(img: HTMLImageElement, key: string): CanvasImageSource {
   const c = document.createElement('canvas');
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;
-  const cx = c.getContext('2d');
+  // (kept out of the graphics chip: `finished` reads it back)
+  const cx = c.getContext('2d', { willReadFrequently: true });
   if (!cx) return img;
   cx.drawImage(img, 0, 0);
   cx.globalCompositeOperation = 'source-in';
   cx.fillStyle = '#ffffff';
   cx.fillRect(0, 0, c.width, c.height);
-  silhouettes.set(key, c);
-  return c;
+  const out = finished(c);
+  silhouettes.set(key, out);
+  return out;
 }
 
 /** The part in this outline colour: Gemini's cyan becomes `color`, at the same brightness. */
@@ -142,6 +191,47 @@ function partIn(hero: string, name: PartName, color: string): CanvasImageSource 
   if (color.toLowerCase() === DRAWN_COLOR) return img;
   if (color === SILHOUETTE) return silhouette(img, `${hero}:${name}`);
   return recolourCyan(img, color, `${hero}:${name}:${color}`, HERO_PARTS[hero].torso.keepCloth);
+}
+
+const halves = new Map<string, CanvasImageSource>();
+
+/**
+ * Firefox shrinks a big picture by leaving out most of its pixels: a fighter came out as loose, flickering lines. And a
+ * slow device has less to read from a small one. (Other browsers shrink well by themselves.)
+ */
+const wantsHalves = () => FIREFOX || graphicsLevel() > 0;
+const FIREFOX = typeof navigator !== 'undefined' && /Firefox/.test(navigator.userAgent ?? '');
+
+/** The part at half its size, `times` over */
+function halved(hero: string, name: PartName, color: string, times: number): CanvasImageSource {
+  const key = `${hero}:${name}:${color}:${times}`;
+  const had = halves.get(key);
+  if (had) return had;
+  const from = times > 1 ? halved(hero, name, color, times - 1) : partIn(hero, name, color);
+  const began = performance.now();
+  const { naturalWidth, naturalHeight } = loaded.get(hero)!.images.get(name)!;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(naturalWidth / 2 ** times));
+  c.height = Math.max(1, Math.ceil(naturalHeight / 2 ** times));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return from;
+  g.drawImage(from, 0, 0, c.width, c.height);
+  const out = finished(c);
+  halves.set(key, out);
+  count('half', began);
+  return out;
+}
+
+/** Draws a part's picture with its corner at (x, y), from a copy about as big as it is on the screen */
+function drawPiece(ctx: Ctx, hero: string, name: PartName, color: string, x: number, y: number) {
+  if (wantsHalves()) {
+    const m = ctx.getTransform();
+    const size = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+    const times = size > 0.55 ? 0 : size > 0.275 ? 1 : 2;
+    const img = loaded.get(hero)!.images.get(name)!;
+    if (times > 0) return ctx.drawImage(halved(hero, name, color, times), x, y, img.naturalWidth, img.naturalHeight);
+  }
+  ctx.drawImage(partIn(hero, name, color), x, y);
 }
 
 /** How much of a limb's drawn length, at each end, is its round joint end (kept round, never stretched) */
@@ -190,7 +280,7 @@ function drawLimb(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: s
     ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x));
     ctx.scale(wide, wide * flip * (p.mirror ? -1 : 1));
     ctx.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
-    ctx.drawImage(partIn(hero, name, color), -p.a[0], -p.a[1]);
+    drawPiece(ctx, hero, name, color, -p.a[0], -p.a[1]);
     ctx.restore();
     return;
   }
@@ -253,14 +343,40 @@ function drawJoin(ctx: Ctx, hero: string, upper: PartName, A: Pt, joint: Pt, low
   const from = Math.max(bend - half, -Math.PI / 2);
   const to = Math.min(bend + half, Math.PI / 2);
   if (from >= to) return;
+  // (along the lower piece, so the cut only changes as the joint bends)
+  const down = Math.atan2(B.y - joint.y, B.x - joint.x);
+  const r = (radius + 2) * wide;
+  const step = Math.round(bend / BEND_STEP);
+  cutOut(ctx, joint, down, `join,${hero},${upper},${lower},${color},${flip},${step}`, { x: -r, y: -r, w: r * 2, h: r * 2 }, (g) => {
+    g.beginPath();
+    g.arc(0, 0, r, from - bend, to - bend);
+    g.arc(0, 0, (radius - JOIN_LINE - 2) * wide, to - bend, from - bend, true);
+    g.closePath();
+    g.clip();
+    drawPart(g, hero, lower, { x: 0, y: 0 }, { x: Math.hypot(B.x - joint.x, B.y - joint.y), y: 0 }, color, flip);
+  });
+}
+/** How much a joint bends before its cut picture is made again (radians) */
+const BEND_STEP = Math.PI / 12;
+
+/**
+ * Part of a picture, cut out along a line. Cutting is slow on a phone, so there the cut piece is kept as a picture of
+ * its own (`key` names all that changes it). `draw` works from the point `at`, turned by `turn`.
+ */
+function cutOut(ctx: Ctx, at: Pt, turn: number, key: string, box: Box, draw: (g: Ctx) => void) {
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(joint.x, joint.y, (radius + 2) * wide, along + from, along + to);
-  ctx.arc(joint.x, joint.y, (radius - JOIN_LINE - 2) * wide, along + to, along + from, true);
-  ctx.closePath();
-  ctx.clip();
-  drawPart(ctx, hero, lower, joint, B, color, flip);
+  ctx.translate(at.x, at.y);
+  ctx.rotate(turn);
+  if (graphicsLevel() > 0) drawPictureHere(ctx, key, box, draw);
+  else draw(ctx);
   ctx.restore();
+}
+
+/** Where a point is for someone at `at` who looks along `turn` */
+function inFrame(p: Pt, at: Pt, turn: number): Pt {
+  const x = p.x - at.x;
+  const y = p.y - at.y;
+  return { x: x * Math.cos(turn) + y * Math.sin(turn), y: y * Math.cos(turn) - x * Math.sin(turn) };
 }
 /** How thick the outline is in the pictures (pixels) */
 const JOIN_LINE = 5;
@@ -374,7 +490,7 @@ function drawPart(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: s
   ctx.scale(along, wide * flip * (p.mirror ? -1 : 1));
   ctx.rotate(-Math.atan2(by - ay, bx - ax));
   ctx.translate(-ax, -ay);
-  ctx.drawImage(partIn(hero, name, color), 0, 0);
+  drawPiece(ctx, hero, name, color, 0, 0);
   ctx.restore();
 }
 
@@ -421,18 +537,17 @@ function drawShoulderCap(ctx: Ctx, hero: string, name: 'nearUpperArm' | 'farUppe
   const p: HeroPart = HERO_PARTS[hero][name];
   const wide = across(hero);
   const r = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) * CAP * 1.15;
-  ctx.save();
-  ctx.translate(at.x, at.y);
-  // Down the torso, from chest to pelvis
-  ctx.rotate(Math.atan2(pose.pelvis.y - pose.chest.y, pose.pelvis.x - pose.chest.x));
-  ctx.scale(wide, wide * flip * (p.mirror ? -1 : 1));
-  // The arm's own picture, turned so its bone runs down the torso
-  ctx.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.drawImage(partIn(hero, name, color), -p.a[0], -p.a[1]);
-  ctx.restore();
+  const R = r * wide;
+  // (turned down the torso, from chest to pelvis)
+  cutOut(ctx, at, Math.atan2(pose.pelvis.y - pose.chest.y, pose.pelvis.x - pose.chest.x), `cap,${hero},${name},${color},${flip}`, { x: -R, y: -R, w: R * 2, h: R * 2 }, (g) => {
+    g.scale(wide, wide * flip * (p.mirror ? -1 : 1));
+    // The arm's own picture, turned so its bone runs down the torso
+    g.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.clip();
+    drawPiece(g, hero, name, color, -p.a[0], -p.a[1]);
+  });
 }
 
 /**
@@ -446,27 +561,33 @@ function drawShoulderOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso
   const A = pose.pelvis;
   const B = pose.chest;
   const along = Math.hypot(B.x - A.x, B.y - A.y) / (Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1);
-  ctx.save();
-  ctx.translate(A.x, A.y);
-  ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x));
-  ctx.scale(along, across(hero) * flip);
-  ctx.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
-  ctx.translate(-p.a[0], -p.a[1]);
-  ctx.beginPath();
-  ctx.arc(p.nearShoulder[0], p.nearShoulder[1], p.nearShoulderOver, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.drawImage(partIn(hero, torsoName, color), 0, 0);
-  ctx.restore();
+  const { nearShoulder, nearShoulderOver } = p;
+  const turn = Math.atan2(B.y - A.y, B.x - A.x);
+  const at = inFrame(onTorso(hero, pose, nearShoulder, flip, torsoName), A, turn);
+  const r = nearShoulderOver * Math.max(along, across(hero)) + 1;
+  cutOut(ctx, A, turn, `over,${hero},${torsoName},${color},${flip},${along.toFixed(2)}`, { x: at.x - r, y: at.y - r, w: r * 2, h: r * 2 }, (g) => {
+    g.scale(along, across(hero) * flip);
+    g.rotate(-Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]));
+    g.translate(-p.a[0], -p.a[1]);
+    g.beginPath();
+    g.arc(nearShoulder[0], nearShoulder[1], nearShoulderOver, 0, Math.PI * 2);
+    g.clip();
+    drawPiece(g, hero, torsoName, color, 0, 0);
+  });
 }
 
-/** Draw the torso again, but only in this area of its own picture */
-function drawTorsoIn(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, color: string, flip: number, area: () => void) {
-  ctx.save();
-  ctx.beginPath();
-  area();
-  ctx.clip();
-  drawPart(ctx, hero, torsoName, pose.pelvis, pose.chest, color, flip);
-  ctx.restore();
+/** Draw the torso again, but only in an area round `at`, as far as `reach`: `area` draws it from there, with the torso lying along x */
+function drawTorsoIn(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, color: string, flip: number, key: string, at: Pt, reach: number, area: (g: Ctx) => void) {
+  const { pelvis, chest } = pose;
+  const turn = Math.atan2(chest.y - pelvis.y, chest.x - pelvis.x);
+  const long = Math.hypot(chest.x - pelvis.x, chest.y - pelvis.y);
+  const from = inFrame(at, pelvis, turn);
+  cutOut(ctx, at, turn, `${key},${hero},${torsoName},${color},${flip},${long.toFixed()},${from.x.toFixed()},${from.y.toFixed()}`, { x: -reach, y: -reach, w: reach * 2, h: reach * 2 }, (g) => {
+    g.beginPath();
+    area(g);
+    g.clip();
+    drawPart(g, hero, torsoName, { x: -from.x, y: -from.y }, { x: long - from.x, y: -from.y }, color, flip);
+  });
 }
 
 /**
@@ -478,10 +599,12 @@ function drawShoulderSeam(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso
   if (!radius) return;
   const wide = across(hero);
   const back = Math.atan2(shoulder.y - elbow.y, shoulder.x - elbow.x);
-  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, () => {
-    ctx.arc(shoulder.x, shoulder.y, (radius + 2) * wide, back - Math.PI / 2, back + Math.PI / 2);
-    ctx.arc(shoulder.x, shoulder.y, (radius - JOIN_LINE - 2) * wide, back + Math.PI / 2, back - Math.PI / 2, true);
-    ctx.closePath();
+  const angle = back - Math.atan2(pose.chest.y - pose.pelvis.y, pose.chest.x - pose.pelvis.x);
+  const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, `seam${Math.round(turn / BEND_STEP)}`, shoulder, (radius + 2) * wide, (g) => {
+    g.arc(0, 0, (radius + 2) * wide, turn - Math.PI / 2, turn + Math.PI / 2);
+    g.arc(0, 0, (radius - JOIN_LINE - 2) * wide, turn + Math.PI / 2, turn - Math.PI / 2, true);
+    g.closePath();
   });
 }
 
@@ -492,24 +615,20 @@ function drawThighOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', 
   const w = torso.thighOver * across(hero);
   const along = Math.atan2(knee.y - hip.y, knee.x - hip.x);
   const far = Math.hypot(knee.x - hip.x, knee.y - hip.y) * 0.7;
-  ctx.save();
-  ctx.translate(hip.x, hip.y);
-  ctx.rotate(along);
-  ctx.beginPath();
-  ctx.arc(0, 0, w, Math.PI / 2, -Math.PI / 2);
-  ctx.lineTo(far, -w * 0.9);
-  ctx.lineTo(far, w * 0.9);
-  ctx.closePath();
-  ctx.rotate(-along);
-  ctx.translate(-hip.x, -hip.y);
-  ctx.clip();
-  drawPart(ctx, hero, thigh, hip, knee, color, flip);
-  ctx.restore();
+  cutOut(ctx, hip, along, `thigh,${hero},${thigh},${color},${flip},${far.toFixed()}`, { x: -w, y: -w, w: w + far, h: w * 2 }, (g) => {
+    g.beginPath();
+    g.arc(0, 0, w, Math.PI / 2, -Math.PI / 2);
+    g.lineTo(far, -w * 0.9);
+    g.lineTo(far, w * 0.9);
+    g.closePath();
+    g.clip();
+    drawPart(g, hero, thigh, { x: 0, y: 0 }, { x: far / 0.7, y: 0 }, color, flip);
+  });
   // (but her handbag hangs over her leg)
   if (!torso.bag) return;
   const [x, y, r] = torso.bag;
   const at = onTorso(hero, pose, [x, y], flip, torsoName);
-  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, () => ctx.arc(at.x, at.y, r * across(hero), 0, Math.PI * 2));
+  drawTorsoIn(ctx, hero, torsoName, pose, color, flip, 'bag', at, r * across(hero), (g) => g.arc(0, 0, r * across(hero), 0, Math.PI * 2));
 }
 
 /**
@@ -612,7 +731,7 @@ export interface HeroSpriteHide {
 /** True if this fighter's optional part (a top-tier or hand part) has loaded (so it's drawn in place of the normal one) */
 function topReady(hero: string, name: TopPartName | HandPartName): boolean {
   const img = HERO_PARTS[hero][name] ? loaded.get(hero)?.images.get(name) : undefined;
-  return !!img && img.complete && img.naturalWidth > 0;
+  return pictureIn(img);
 }
 
 /** True if this fighter has Gemini's top-tier head (so nothing else needs drawing over the head for the top form). */
@@ -804,6 +923,16 @@ export function drawHeroLoosePart(ctx: Ctx, hero: string, name: HeroPartName | T
   const half = (Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) * across(hero) * (p.size ?? 1)) / 2;
   drawPart(ctx, hero, name, { x: -half, y: 0 }, { x: half, y: 0 }, color, flip, true);
   return true;
+}
+
+/**
+ * Draws every piece of this one in this colour once, where nobody sees it: a phone's graphics chip only takes a picture
+ * when it is first drawn, and all the pieces of an enemy at once, at the first blow, held up the song.
+ */
+export function showPiecesOnce(ctx: Ctx, hero: string, color: string) {
+  for (const name of loaded.get(hero)?.images.keys() ?? []) {
+    if (pictureIn(loaded.get(hero)?.images.get(name)) && HERO_PARTS[hero][name]) drawHeroLoosePart(ctx, hero, name as HeroPartName, color, 1);
+  }
 }
 
 /** True if this one has the optional piece and it has loaded */
