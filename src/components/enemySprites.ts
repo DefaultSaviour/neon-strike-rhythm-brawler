@@ -3,7 +3,7 @@ import { FLOOR, type EnemyPose } from '../game/enemyMotion';
 import { enemyArtName } from '../game/enemyStyles';
 import { drawHeroPieceAt, drawHeroSpriteBody, heroPieceReady, heroDrawnArm, heroDrawnArmFrom, heroDrawnLeg, heroHeadMiddle, heroSpritesReady, heroStanding, heroTorsoPoint, SILHOUETTE } from './heroSprites';
 import { HERO_PARTS } from '../game/heroParts';
-import { paint } from './pictures';
+import { paint, pixelsHere } from './pictures';
 
 /**
  * Enemies drawn from Gemini's art: cut into pieces and hung on the pose exactly like the fighters (heroSprites.ts;
@@ -225,9 +225,8 @@ const LIMP_BOX = { x: 64, y: 118 };
  */
 export function drawLimpEnemy(ctx: Ctx, art: string, pose: EnemyPose, middle: { x: number; y: number }, color: string): boolean {
   if (!heroSpritesReady(art)) return false;
-  const m = ctx.getTransform();
-  // (its size on the screen, in steps: a little too big rather than blurred)
-  const size = Math.max(0.25, Math.ceil(Math.hypot(m.a, m.b) * 4) / 4);
+  // (its size on the screen, but for the camera's zoom at a blow: not another picture for that)
+  const size = pixelsHere(ctx);
   const key = [art, color, !!pose.facingCamera, size].join();
   let picture = limpPictures.get(key);
   if (!picture) {

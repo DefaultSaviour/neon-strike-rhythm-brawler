@@ -64,8 +64,8 @@ export function sceneTasks(engine: GameEngine, pixels: number, drawWreckage: (ct
     const { color, accent, scale, limbScale } = ENEMY_STYLES[band][tier];
     const steps = enemyStepCount(enemyMotion, band, tier);
     const falls = FALLS_WHOLE.has(art);
-    const moments = falls ? [0.08, 0.12, 0.16, 0.2, 0.25, LIMP_TIME] : [0.1];
-    for (let i = 0; i < steps; i += falls ? 2 : steps) for (const life of moments) add(() => {
+    const moments = falls ? [0.07, 0.09, 0.12, 0.15, 0.18, 0.22, 0.26, 0.29, LIMP_TIME] : [0.1];
+    for (let i = 0; i < steps; i += falls ? 4 : steps) for (const life of moments) add(() => {
       if (!heroPicturesAllIn(art)) return false;
       const pose = enemyPoseFor(enemyMotion, (i / steps) * enemyPeriod(enemyMotion, band, tier, library), band, tier, library);
       const pieces = shatterEnemy({ x: 0, pose, facing: 1, scale, color, accent, limbScale, art, hasBlade: band !== 'sub', power: 1.35, extraShards: 0 }, () => 0);
