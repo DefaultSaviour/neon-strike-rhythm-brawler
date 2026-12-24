@@ -4,7 +4,7 @@ import { ENEMY_SETS, EnemySet, enemySetArt } from '../game/enemyStyles';
 import { Pt } from './neonBody';
 import { graphicsLevel } from './graphicsLevel';
 import { type Box, count, drawPictureHere } from './pictures';
-import { finished, recolourCyan } from './propSprites';
+import { makePicture, recolourCyan } from './propSprites';
 
 /**
  * Fighters drawn from Gemini's art (every fighter listed in heroParts.ts; the
@@ -170,17 +170,14 @@ const silhouettes = new Map<string, CanvasImageSource>();
 function silhouette(img: HTMLImageElement, key: string): CanvasImageSource {
   const had = silhouettes.get(key);
   if (had) return had;
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  // (kept out of the graphics chip: `finished` reads it back)
-  const cx = c.getContext('2d', { willReadFrequently: true });
-  if (!cx) return img;
-  cx.drawImage(img, 0, 0);
-  cx.globalCompositeOperation = 'source-in';
-  cx.fillStyle = '#ffffff';
-  cx.fillRect(0, 0, c.width, c.height);
-  const out = finished(c);
+  const { naturalWidth: w, naturalHeight: h } = img;
+  const out = makePicture(w, h, (cx) => {
+    cx.drawImage(img, 0, 0);
+    cx.globalCompositeOperation = 'source-in';
+    cx.fillStyle = '#ffffff';
+    cx.fillRect(0, 0, w, h);
+  });
+  if (!out) return img;
   silhouettes.set(key, out);
   return out;
 }
@@ -210,13 +207,10 @@ function halved(hero: string, name: PartName, color: string, times: number): Can
   const from = times > 1 ? halved(hero, name, color, times - 1) : partIn(hero, name, color);
   const began = performance.now();
   const { naturalWidth, naturalHeight } = loaded.get(hero)!.images.get(name)!;
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(naturalWidth / 2 ** times));
-  c.height = Math.max(1, Math.ceil(naturalHeight / 2 ** times));
-  const g = c.getContext('2d', { willReadFrequently: true });
-  if (!g) return from;
-  g.drawImage(from, 0, 0, c.width, c.height);
-  const out = finished(c);
+  const w = Math.max(1, Math.ceil(naturalWidth / 2 ** times));
+  const h = Math.max(1, Math.ceil(naturalHeight / 2 ** times));
+  const out = makePicture(w, h, (g) => g.drawImage(from, 0, 0, w, h));
+  if (!out) return from;
   halves.set(key, out);
   count('half', began);
   return out;

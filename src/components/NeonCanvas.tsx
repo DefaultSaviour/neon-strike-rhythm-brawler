@@ -350,7 +350,9 @@ function hitWordTasks(engine: GameEngine, width: number, height: number, layout:
   if (!g) return [];
   const heads = layout.floorScreenY - FIGHTER_HEIGHT * layout.scale;
   const say = (line: Pick<HitLogEntry, 'text' | 'detail' | 'move'>) => () => {
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    // (small enough that they are all on this canvas: what falls outside never reaches the graphics chip)
+    const fit = 256 / Math.max(width, height);
+    g.setTransform(fit, 0, 0, fit, 0, 0);
     drawHitLists(g, [{ ...line, id: 0, lane: 'left', at: performance.now() }], width, height, layout.horizonY - 10, heads - 24, layout.scale, hud);
   };
   return [

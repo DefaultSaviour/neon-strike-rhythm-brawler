@@ -1,4 +1,4 @@
-import { finished } from './propSprites';
+import { makePicture } from './propSprites';
 
 /**
  * Ready-made pictures of things the game would otherwise draw line by line. Putting a picture on the screen is quick
@@ -81,22 +81,19 @@ export function pictureOf(key: string, box: Box, draw: (g: Ctx) => void): Canvas
 /** A picture nobody keeps here: the caller does */
 export function paint(box: Box, pixels: number, draw: (g: Ctx) => void, kind = 'small', what = kind): CanvasImageSource | undefined {
   const from = performance.now();
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(box.w * pixels));
-  c.height = Math.max(1, Math.ceil(box.h * pixels));
-  // (kept out of the graphics chip: `finished` reads it back)
-  const g = c.getContext('2d', { willReadFrequently: true });
-  if (!g) return undefined;
-  g.scale(c.width / box.w, c.height / box.h);
-  g.translate(-box.x, -box.y);
-  const nested = making;
-  making = true;
-  try {
-    draw(g);
-  } finally {
-    making = nested;
-  }
-  const out = finished(c);
+  const w = Math.max(1, Math.ceil(box.w * pixels));
+  const h = Math.max(1, Math.ceil(box.h * pixels));
+  const out = makePicture(w, h, (g) => {
+    g.scale(w / box.w, h / box.h);
+    g.translate(-box.x, -box.y);
+    const nested = making;
+    making = true;
+    try {
+      draw(g);
+    } finally {
+      making = nested;
+    }
+  });
   count(kind, from, what);
   return out;
 }
