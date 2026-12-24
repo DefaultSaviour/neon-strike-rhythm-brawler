@@ -20,7 +20,8 @@ const u = (n: number) => `calc(var(--u) * ${n})`;
  *   a phone on its side it puts the lists in the gaps between them.
  * - Bottom: the tap zones for touch screens, with faint key hints.
  * On a short screen (a phone on its side) the bars go on one line and use the
- * whole width, the middle stays free for the fight, and the hints go.
+ * whole width, the middle stays free for the fight, and the hints go. Only a
+ * new player sees one there, big and higher up, until their first hit.
  */
 
 interface HUDProps {
@@ -32,6 +33,8 @@ interface HUDProps {
   onToggleOneButtonMode?: () => void;
   /** A practice run: shows a PRACTICE tag by the song name */
   practice?: boolean;
+  /** A new player has not landed a hit yet: say to tap, also where there are no hints under the fight */
+  teachTap?: boolean;
   onStrike: (lane: Lane, eventTimeStamp?: number) => void;
   onOneButtonStrike?: (eventTimeStamp?: number) => void;
   onPause: () => void;
@@ -64,6 +67,7 @@ export const HUD: React.FC<HUDProps> = ({
   oneButtonMode = false,
   onToggleOneButtonMode,
   practice = false,
+  teachTap = false,
   onStrike,
   onOneButtonStrike,
   onPause,
@@ -258,6 +262,11 @@ export const HUD: React.FC<HUDProps> = ({
               <span className="[@media(pointer:coarse)]:hidden">Space · </span>Tap anywhere to strike
             </span>
           </div>
+          {!hints && teachTap && (
+            <span className="arc-display hud-teach" style={{ left: '50%', color: 'var(--yellow)' }}>
+              Tap anywhere to strike
+            </span>
+          )}
         </div>
       ) : (
         <div className="absolute inset-0 flex pointer-events-auto select-none touch-none">
@@ -270,6 +279,11 @@ export const HUD: React.FC<HUDProps> = ({
               <span className="[@media(pointer:coarse)]:hidden">◀ A · Strike left</span>
               <span className="hidden [@media(pointer:coarse)]:inline">◀ Tap to strike</span>
             </span>
+            {!hints && teachTap && (
+              <span className="arc-display hud-teach" style={{ left: '56%', color: 'var(--cyan)' }}>
+                ◀ Tap to strike
+              </span>
+            )}
           </div>
           <div
             onPointerDown={handleRightDown}
@@ -280,6 +294,11 @@ export const HUD: React.FC<HUDProps> = ({
               <span className="[@media(pointer:coarse)]:hidden">Strike right · D ▶</span>
               <span className="hidden [@media(pointer:coarse)]:inline">Tap to strike ▶</span>
             </span>
+            {!hints && teachTap && (
+              <span className="arc-display hud-teach" style={{ left: '44%', color: 'var(--pink)' }}>
+                Tap to strike ▶
+              </span>
+            )}
           </div>
         </div>
       )}

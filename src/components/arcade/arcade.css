@@ -83,6 +83,15 @@
   white-space: nowrap;
   opacity: 0.45;
 }
+/* A new player's hint on a phone on its side: big, in the sky where the hit lists come after the first hit */
+.hud-teach {
+  position: absolute;
+  top: 62px;
+  transform: translateX(-50%);
+  font-size: max(16px, calc(var(--u) * 6.2));
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #000, 0 0 10px #000;
+}
 
 /* Over the frozen fight (the pause screen): the game shows through, dimmed */
 .arc-frame.is-see-through { background: rgba(5, 5, 12, 0.5); }
