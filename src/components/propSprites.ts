@@ -76,10 +76,16 @@ if (typeof Image !== 'undefined') {
   }
 }
 
-const recoloured = new Map<string, CanvasImageSource>();
+/** (heroSprites.ts forgets the fighters' own here: see forgetOthers) */
+export const recoloured = new Map<string, CanvasImageSource>();
 
 type Surface = { canvas: OffscreenCanvas | HTMLCanvasElement; g: CanvasRenderingContext2D };
 const free: Surface[] = [];
+
+/** Frees a picture's memory now, not when the browser gets round to it. Nobody may draw it again. */
+export function letGoOf(picture: unknown) {
+  if (typeof ImageBitmap !== 'undefined' && picture instanceof ImageBitmap) picture.close();
+}
 
 /**
  * A picture `w` by `h` pixels that will not change any more, made by `draw`, as a plain bitmap: the browser hands that to

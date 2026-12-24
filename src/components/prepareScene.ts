@@ -2,15 +2,18 @@ import type { GameEngine } from '../game/gameEngine';
 import { getOrientedPose } from '../game/animations';
 import { BOSS_LOOKS } from '../game/boss';
 import { comboDuration, comboFrame } from '../game/combo';
-import { ENEMY_STYLES, enemyArtName, enemySetColours, enemySetInUse } from '../game/enemyStyles';
+import { getActiveAnimations } from '../game/animationLibrary';
+import { enemyPeriod, enemyPoseFor } from '../game/customAnimation';
+import { type DebrisPiece, LIMP_TIME, looseColours, shatterEnemy } from '../game/debrisPhysics';
+import { ENEMY_STYLES, enemyArtName, enemySetColours, enemySetInUse, FALLS_WHOLE } from '../game/enemyStyles';
 import { FIGHTER_TIERS, fighterTier } from '../game/fighterTier';
 import type { EnemyTier, FrequencyBand } from '../types/game';
-import { enemyStepCount, prepareEnemyStep } from './enemyFrames';
+import { enemyStepCount, forgetEnemySteps, prepareEnemyStep } from './enemyFrames';
 import { drawFighter } from './fighterArt';
 import { flatBossTasks } from './flatBoss';
 import { flatFist, flatFloorShadow, flatParticles, flatShard, flatSlash, flatStrikeZone, flatTimingRing, RING_STEPS } from './flatScene';
 import { colourTasks, heroPicturesAllIn, showPiecesOnce, SILHOUETTE } from './heroSprites';
-import { setPictureDensity } from './pictures';
+import { setPictureDensity, tidyPictures } from './pictures';
 
 /**
  * A slow device makes all the pictures of a song (see pictures.ts) before it starts: some in each frame behind the menus,
@@ -21,7 +24,7 @@ import { setPictureDensity } from './pictures';
 /** One small piece of work. False: not now, something it needs is still loading. */
 export type Task = () => boolean | void;
 
-export function sceneTasks(engine: GameEngine, pixels: number): Task[] {
+export function sceneTasks(engine: GameEngine, pixels: number, drawWreckage: (ctx: CanvasRenderingContext2D, pieces: DebrisPiece[]) => void): Task[] {
   // (big enough for the graphics chip, which then has each picture too, before the song first shows it)
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -50,6 +53,24 @@ export function sceneTasks(engine: GameEngine, pixels: number): Task[] {
     if (art) for (const c of [color, SILHOUETTE]) add(() => {
       ctx.scale(ENEMY_STYLES[band][tier].scale, ENEMY_STYLES[band][tier].scale);
       showPiecesOnce(ctx, art, c);
+    });
+  }
+  // What is left of a struck enemy, a few moments of it: a body that falls over whole bends in every joint on the way
+  const library = getActiveAnimations();
+  for (const band of ['sub', 'bass', 'high'] as FrequencyBand[]) for (const tier of [1, 2, 3] as EnemyTier[]) {
+    const art = enemyArtName(band, tier);
+    if (!art) continue;
+    colors.push(...looseColours(art));
+    const { color, accent, scale, limbScale } = ENEMY_STYLES[band][tier];
+    const steps = enemyStepCount(enemyMotion, band, tier);
+    const falls = FALLS_WHOLE.has(art);
+    const moments = falls ? [0.08, 0.12, 0.16, 0.2, 0.25, LIMP_TIME] : [0.1];
+    for (let i = 0; i < steps; i += falls ? 2 : steps) for (const life of moments) add(() => {
+      if (!heroPicturesAllIn(art)) return false;
+      const pose = enemyPoseFor(enemyMotion, (i / steps) * enemyPeriod(enemyMotion, band, tier, library), band, tier, library);
+      const pieces = shatterEnemy({ x: 0, pose, facing: 1, scale, color, accent, limbScale, art, hasBlade: band !== 'sub', power: 1.35, extraShards: 0 }, () => 0);
+      // (not the shards and sparks: they have their own, below)
+      drawWreckage(ctx, pieces.filter((p) => p.role !== 'shard' && (i + life === moments[0] || p.body)).map((p) => ({ ...p, life, heat: 0.04 })));
     });
   }
   for (const lane of ['left', 'right'] as const) {
@@ -97,8 +118,9 @@ export function sceneTasks(engine: GameEngine, pixels: number): Task[] {
 }
 
 /** Works through the tasks, a few milliseconds at a time */
-export function scenePreparer() {
+export function scenePreparer(drawWreckage: Parameters<typeof sceneTasks>[2]) {
   let key = '';
+  let enemies = '';
   let tasks: Task[] = [];
   let done = 0;
   return {
@@ -107,7 +129,11 @@ export function scenePreparer() {
       const now = [engine.hero.id, engine.enemyMotion, enemySetInUse(), pixels.toFixed(3)].join();
       if (now !== key) {
         key = now;
-        tasks = sceneTasks(engine, pixels);
+        const those = [engine.enemyMotion, enemySetInUse(), pixels.toFixed(3)].join();
+        if (those !== enemies) forgetEnemySteps();
+        enemies = those;
+        tidyPictures();
+        tasks = sceneTasks(engine, pixels, drawWreckage);
         done = 0;
       }
       const from = performance.now();

@@ -17,6 +17,8 @@ export interface Box {
 const kept = new Map<string, CanvasImageSource>();
 /** The most small pictures kept (a window that keeps changing size would fill the memory) */
 const MOST = 2000;
+/** ...and at the start of a song's preparation: more than one song needs (about 700) are left over from others */
+const MANY = 1000;
 let density = 1;
 let zoom = 1;
 /** Inside a picture that is being made */
@@ -30,6 +32,11 @@ export function count(kind: string, from: number, what = kind) {
   const m = (made[kind] ??= [0, 0]);
   m[0]++;
   m[1] += performance.now() - from;
+}
+
+/** Before a song's pictures are made (never in a song): starts afresh when there are many left over from other fighters */
+export function tidyPictures() {
+  if (kept.size > MANY) kept.clear();
 }
 
 /** Canvas pixels for each unit things are drawn in, for the pictures from here on. Set it at the start of a frame. */

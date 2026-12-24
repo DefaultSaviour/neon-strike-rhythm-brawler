@@ -4,7 +4,7 @@ import { ENEMY_SETS, EnemySet, enemySetArt } from '../game/enemyStyles';
 import { Pt } from './neonBody';
 import { graphicsLevel } from './graphicsLevel';
 import { type Box, count, drawPictureHere } from './pictures';
-import { makePicture, recolourCyan } from './propSprites';
+import { letGoOf, makePicture, recolourCyan, recoloured } from './propSprites';
 
 /**
  * Fighters drawn from Gemini's art (every fighter listed in heroParts.ts; the
@@ -111,6 +111,22 @@ export function prepareColours(jobs: { who: string; color: string }[]): () => vo
   };
   timer = window.setTimeout(next, 500);
   return () => window.clearTimeout(timer);
+}
+
+/**
+ * Only the fighter and the enemies being played with keep their coloured pictures. Someone who tried every fighter and
+ * every set of enemies had 700 MB of them, and a phone closes a page for that. Never call it in a song.
+ */
+export function forgetOthers(cast: string[]) {
+  const staying = new Set(cast);
+  for (const pictures of [recoloured, silhouettes, halves, straightened] as Map<string, unknown>[])
+    for (const key of [...pictures.keys()]) {
+      const who = key.slice(0, key.indexOf(':'));
+      // (the props are in there too: they are few, and belong to nobody)
+      if (!hasHeroSprites(who) || staying.has(who)) continue;
+      letGoOf(pictures.get(key));
+      pictures.delete(key);
+    }
 }
 
 /** True once every part of this fighter has loaded. */
@@ -327,7 +343,8 @@ function drawLimb(ctx: Ctx, hero: string, name: PartName, A: Pt, B: Pt, color: s
  */
 function drawJoin(ctx: Ctx, hero: string, upper: PartName, A: Pt, joint: Pt, lower: PartName, B: Pt, color: string, flip: number) {
   const radius = HERO_PARTS[hero][upper]?.join;
-  if (!radius) return;
+  // (white on white: nothing of it would show)
+  if (!radius || color === SILHOUETTE) return;
   const wide = across(hero);
   const along = Math.atan2(joint.y - A.y, joint.x - A.x);
   const turn = Math.atan2(B.y - joint.y, B.x - joint.x) - along;
@@ -551,7 +568,7 @@ function drawShoulderCap(ctx: Ctx, hero: string, name: 'nearUpperArm' | 'farUppe
  */
 function drawShoulderOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, color: string, flip: number) {
   const p = HERO_PARTS[hero][torsoName]!;
-  if (!p.nearShoulderOver || !p.nearShoulder) return;
+  if (!p.nearShoulderOver || !p.nearShoulder || color === SILHOUETTE) return;
   const A = pose.pelvis;
   const B = pose.chest;
   const along = Math.hypot(B.x - A.x, B.y - A.y) / (Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1);
@@ -590,7 +607,7 @@ function drawTorsoIn(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', po
  */
 function drawShoulderSeam(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, shoulder: Pt, elbow: Pt, color: string, flip: number) {
   const radius = HERO_PARTS[hero][torsoName]!.nearShoulderRing;
-  if (!radius) return;
+  if (!radius || color === SILHOUETTE) return;
   const wide = across(hero);
   const back = Math.atan2(shoulder.y - elbow.y, shoulder.x - elbow.x);
   const angle = back - Math.atan2(pose.chest.y - pose.pelvis.y, pose.chest.x - pose.pelvis.x);
@@ -605,7 +622,7 @@ function drawShoulderSeam(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso
 /** The near thigh again over the seat of the trousers (`thighOver`), so no outline crosses from one to the other */
 function drawThighOver(ctx: Ctx, hero: string, torsoName: 'torso' | 'topTorso', pose: SkeletonPose, thigh: PartName, hip: Pt, knee: Pt, color: string, flip: number) {
   const torso = HERO_PARTS[hero][torsoName]!;
-  if (!torso.thighOver) return;
+  if (!torso.thighOver || color === SILHOUETTE) return;
   const w = torso.thighOver * across(hero);
   const along = Math.atan2(knee.y - hip.y, knee.x - hip.x);
   const far = Math.hypot(knee.x - hip.x, knee.y - hip.y) * 0.7;

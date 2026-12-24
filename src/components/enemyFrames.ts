@@ -6,6 +6,7 @@ import { enemyArtName, enemySetArt, getEnemyStyle } from '../game/enemyStyles';
 import { drawEnemyArt } from './enemyArt';
 import { heroPicturesAllIn, heroPieceReady } from './heroSprites';
 import { type Box, paint, pixelsHere } from './pictures';
+import { letGoOf } from './propSprites';
 
 /**
  * Enemies for a slow device. An enemy is put together from about 14 pictures, and six or seven of them walk in at once:
@@ -35,6 +36,13 @@ const movements = new Map<string, Movement>();
 let kept = 0;
 /** Steps put together in this frame: one is enough, or a new enemy would stop the game while all of its steps are made */
 let made = 0;
+
+/** Before the steps of other enemies, another stance or another size are made: the old ones only fill the memory */
+export function forgetEnemySteps() {
+  for (const { steps } of movements.values()) for (const step of steps) letGoOf(step?.picture);
+  movements.clear();
+  kept = 0;
+}
 
 /** Call at the start of a frame */
 export function newEnemyFrame() {

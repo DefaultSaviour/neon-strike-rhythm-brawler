@@ -8,11 +8,14 @@ const run = (watch: (ms: number, limit: number) => boolean, ms: number, seconds:
 };
 
 describe('how much a device has to draw', () => {
-  it('starts low on a cheap phone, and at the top on everything else', () => {
+  it('starts low on a cheap phone, with pictures on other phones and weak computers, and at the top on a good computer', () => {
     expect(firstLevel({ touch: true, memory: 4 })).toBe(2);
-    expect(firstLevel({ touch: true, memory: 8 })).toBe(0);
-    expect(firstLevel({ touch: true })).toBe(0); // (an iPhone does not say)
-    expect(firstLevel({ touch: false, memory: 4 })).toBe(0);
+    expect(firstLevel({ touch: true, memory: 8 })).toBe(1);
+    expect(firstLevel({ touch: true })).toBe(1); // (an iPhone does not say)
+    expect(firstLevel({ touch: false, memory: 4 })).toBe(1);
+    expect(firstLevel({ touch: false, memory: 8, threads: 4 })).toBe(1);
+    expect(firstLevel({ touch: false, memory: 8, threads: 8 })).toBe(0);
+    expect(firstLevel({ touch: false, threads: 12 })).toBe(0); // (Safari and Firefox do not say how much memory)
     expect(firstLevel({ touch: true, firefox: true })).toBe(2);
     expect(firstLevel({ touch: false, firefox: true })).toBe(0);
     expect(firstLevel({ touch: false, asked: '1' })).toBe(1);
