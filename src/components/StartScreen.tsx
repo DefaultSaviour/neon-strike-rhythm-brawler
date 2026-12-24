@@ -7,6 +7,7 @@ import { ArcadeScreen, SlantButton } from './arcade/ui';
 import { TitleFight } from './arcade/TitleFight';
 import { FullScreenButton } from './arcade/FullScreenButton';
 import { SHORT_MENU, useMedia } from './useMedia';
+import { LockOpen, SlidersHorizontal, Trophy } from 'lucide-react';
 
 /**
  * The title screen, in the arcade style: the logo, the menu down the left
@@ -53,6 +54,9 @@ const MENU: Array<{ id: MenuItem; label: string }> = [
   { id: 'options', label: 'Options' },
   { id: 'buttons', label: 'Controls' },
 ];
+
+/** On a phone these are tiles, each with its picture */
+const TILE_ICONS: Partial<Record<MenuItem, typeof Trophy>> = { unlocks: LockOpen, records: Trophy, options: SlidersHorizontal };
 
 const u = (n: number) => `calc(var(--u) * ${n})`;
 
@@ -132,9 +136,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   notice,
 }) => {
   const [selected, setSelected] = useState(0);
-  // A short screen: Play, and under it the rest two by two (one under the other they ran off the bottom)
+  // A phone on its side: a big Play, the other screens as three tiles under it, then the controls
   const short = useMedia(SHORT_MENU);
-  const navWidth = short ? `min(52%, ${u(104)})` : `min(46%, ${u(70)})`;
+  const navWidth = short ? `min(47%, ${u(80)})` : `min(46%, ${u(70)})`;
 
   const heroIndex = Math.max(0, unlockedHeroes.indexOf(heroId));
   const switchHero = (step: number) => {
@@ -173,7 +177,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   });
 
   return (
-    <ArcadeScreen label="Main menu">
+    <ArcadeScreen label="Main menu" className="is-roomy">
       {/* Your fighter, breaking up the title song's enemies on their notes (left of it is the menu) */}
       {/* (A canvas won't stretch between its edges like a box does, so it sits in one that does) */}
       <div className="absolute pointer-events-none" style={{ left: `calc(${u(6)} + ${navWidth} * ${short ? 1 : 1.08})`, right: 0, top: 0, bottom: 0 }}>
@@ -183,19 +187,19 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           stance={stance}
           track={TITLE_TRACK}
           clock={() => audioEngine.getPreviewSongTime()}
-          sceneHeightU={84}
+          sceneHeightU={short ? 72 : 84}
           className="w-full h-full"
         />
       </div>
 
       {/* Who you're playing as, and switching */}
-      <div className="absolute flex flex-col items-end" style={{ right: u(5), top: u(5), gap: u(1) }}>
+      <div className="absolute flex flex-col items-end" style={{ right: u(short ? 4 : 5), top: u(short ? 4 : 5), gap: u(1) }}>
         <div className="font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ fontSize: `max(11px, ${u(2.2)})` }}>
           FIGHTER {unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
         </div>
         <div className="flex items-center" style={{ gap: u(1.4) }}>
           {unlockedHeroes.length > 1 && (
-            <SlantButton size="sm" onClick={() => switchHero(-1)} aria-label="Previous fighter" style={{ width: u(9), padding: 0 }}>
+            <SlantButton size="sm" onClick={() => switchHero(-1)} aria-label="Previous fighter" style={{ width: `max(48px, ${u(9)})`, padding: 0, fontSize: short ? u(6) : undefined }}>
               ‹
             </SlantButton>
           )}
@@ -203,7 +207,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             {heroLabel}
           </div>
           {unlockedHeroes.length > 1 && (
-            <SlantButton size="sm" onClick={() => switchHero(1)} aria-label="Next fighter" style={{ width: u(9), padding: 0 }}>
+            <SlantButton size="sm" onClick={() => switchHero(1)} aria-label="Next fighter" style={{ width: `max(48px, ${u(9)})`, padding: 0, fontSize: short ? u(6) : undefined }}>
               ›
             </SlantButton>
           )}
@@ -220,25 +224,36 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       </div>
 
       {/* Logo */}
-      <div className="absolute" style={{ left: u(6), top: u(5) }}>
+      <div className="absolute" style={{ left: u(short ? 4 : 6), top: u(short ? 3.5 : 5) }}>
         <h1 className="arc-display arc-split arc-skew m-0" style={{ fontSize: u(14) }}>
           Neon Strike
         </h1>
-        <div style={{ marginTop: u(2) }}>
+        <div style={{ marginTop: u(short ? 0.8 : 2) }}>
           <span className="arc-tag">RHYTHM BRAWLER</span>
         </div>
       </div>
 
       {/* Menu */}
-      <nav className={`absolute ${short ? 'grid grid-cols-[1fr_1.25fr]' : 'flex flex-col'}`} style={{ left: u(6), top: u(31), gap: u(short ? 2 : 1.2), width: navWidth }} aria-label="Main menu">
+      <nav className={`absolute ${short ? 'grid grid-cols-3' : 'flex flex-col'}`} style={{ left: u(short ? 4 : 6), ...(short ? { bottom: u(4) } : { top: u(31) }), gap: u(short ? 1.6 : 1.2), width: navWidth }} aria-label="Main menu">
         {MENU.map((c, i) => {
           const active = i === selected;
           if (c.id === 'buttons') {
             return (
-              <ControlsSwitch key={c.id} one={oneButtonMode} active={active} onToggle={onToggleOneButtonMode} onHover={() => setSelected(i)} delay={i * 0.05} wide={!short} />
+              <div key={c.id} className={short ? 'col-span-3' : 'contents'}>
+              <ControlsSwitch one={oneButtonMode} active={active} onToggle={onToggleOneButtonMode} onHover={() => setSelected(i)} delay={i * 0.05} wide={!short} />
+              </div>
             );
           }
           const play = c.id === 'newGame';
+          const Icon = TILE_ICONS[c.id];
+          if (short && Icon)
+            return (
+              <SlantButton key={c.id} onClick={() => pick(c.id)} className="arc-in-left is-tile" style={{ animationDelay: `${i * 0.05}s` }}>
+                <Icon style={{ width: u(5.4), height: u(5.4), color: 'var(--cyan)' }} aria-hidden="true" />
+                {c.label}
+                {c.id === 'unlocks' && newUnlocks > 0 && <span className="arc-badge">{newUnlocks > 99 ? '99+' : newUnlocks}</span>}
+              </SlantButton>
+            );
           return (
             <SlantButton
               key={c.id}
@@ -247,8 +262,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               onMouseEnter={() => setSelected(i)}
               onFocus={() => setSelected(i)}
               onClick={() => pick(c.id)}
-              className={`arc-in-left justify-start ${play ? 'arc-pulse' : ''} ${play && short ? 'col-span-2' : ''}`}
-              style={{ animationDelay: `${i * 0.05}s`, width: short ? '100%' : play ? '108%' : active ? '104%' : '100%', height: play ? undefined : u(10) }}
+              className={`arc-in-left justify-start ${play ? 'arc-pulse' : ''} ${play && short ? 'col-span-3' : ''}`}
+              style={{ animationDelay: `${i * 0.05}s`, width: short ? '100%' : play ? '108%' : active ? '104%' : '100%', height: play ? (short ? `max(56px, ${u(16)})` : undefined) : u(10), fontSize: play && short ? u(9) : undefined }}
             >
               {c.label}
               {play && <span className="arc-sub">{songCount} SONGS</span>}

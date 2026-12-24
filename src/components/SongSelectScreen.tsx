@@ -3,6 +3,7 @@ import { Track, HighScoreRecord } from '../types/game';
 import { PRELOADED_TRACKS, audioEngine } from '../audio/audioEngine';
 import type { HeroId } from '../game/heroes';
 import { AdOffer, AdOfferButton, ArcadeScreen, difficultyPips, FitText, HeroFigure, SlantButton } from './arcade/ui';
+import { SHORT_MENU, useMedia } from './useMedia';
 import { useDragScroll } from './arcade/dragScroll';
 
 /**
@@ -127,15 +128,19 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
     }
   };
 
+  // A phone on its side: the fighter and the buttons on the left, and the list has the whole height on the right
+  const short = useMedia(SHORT_MENU);
+  const left = '42%';
+
   return (
-    <ArcadeScreen label="Pick your song" stripes="songs">
+    <ArcadeScreen label="Pick your song" stripes="songs" className="is-roomy">
       {/* Header */}
       <div className="absolute flex items-center" style={{ left: u(5), top: u(4), gap: u(2) }}>
         <SlantButton onClick={onClose} aria-label="Back" className="arc-in-left" style={{ width: u(12), padding: 0 }}>
           ‹
         </SlantButton>
         <h2 className="arc-display arc-skew m-0 arc-in-left" style={{ fontSize: u(8.4), textShadow: `${u(0.4)} 0 0 var(--pink)` }}>
-          Pick your song
+          {short ? 'Songs' : 'Pick your song'}
         </h2>
       </div>
 
@@ -143,16 +148,17 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
       <section
         className="absolute"
         aria-label="Fighter"
-        style={{ left: 0, top: u(18), bottom: 0, width: '34%', background: 'linear-gradient(160deg, #1a0b18, rgba(7,7,12,0) 75%)', clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
+        style={{ left: 0, top: u(18), bottom: 0, width: short ? left : '34%', background: 'linear-gradient(160deg, #1a0b18, rgba(7,7,12,0) 75%)', clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
       >
-        <div className="absolute font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ left: u(5), top: u(3), fontSize: `max(11px, ${u(2.3)})` }}>
-          FIGHTER {unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
+        <div className="absolute font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ left: u(5), top: u(short ? 0.6 : 3), fontSize: `max(11px, ${u(2.3)})` }}>
+          {!short && 'FIGHTER '}
+          {!short && unlockedHeroes.length > 1 && <span className="text-[color:var(--muted)]">{heroIndex + 1}/{unlockedHeroes.length}</span>}
         </div>
-        <div className="absolute arc-display arc-skew whitespace-nowrap" style={{ left: u(5), top: `max(${u(7)}, calc(${u(3)} + 18px))`, fontSize: u(6), maxWidth: '86%' }}>
+        <div className="absolute arc-display arc-skew whitespace-nowrap" style={{ left: u(5), top: short ? u(2) : `max(${u(7)}, calc(${u(3)} + 18px))`, fontSize: u(6), maxWidth: '86%' }}>
           {heroLabel}
         </div>
         {unlockedHeroes.length > 1 && (
-          <div className="absolute flex" style={{ left: u(5), bottom: u(4), gap: u(1.2) }}>
+          <div className={`absolute flex ${short ? 'justify-between' : ''}`} style={short ? { left: u(3), right: u(7), top: u(17) } : { left: u(5), bottom: u(4), gap: u(1.2) }}>
             <SlantButton onClick={() => switchHero(-1)} aria-label="Previous fighter" style={{ width: u(13), padding: 0 }}>
               ‹
             </SlantButton>
@@ -164,7 +170,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
       </section>
 
       {/* Your fighter, striking to the preview's beat (outside the panel, so a big kick isn't cut off) */}
-      <div className="absolute pointer-events-none" style={{ left: 0, width: '36%', top: u(30), bottom: u(15) }}>
+      <div className="absolute pointer-events-none" style={short ? { left: u(3), width: `calc(${left} - ${u(10)})`, top: u(20), bottom: adOffer ? `calc(${u(21)} + max(44px, ${u(10)}))` : u(20) } : { left: 0, width: '36%', top: u(30), bottom: u(15) }}>
         <HeroFigure
           key={heroId}
           id={heroId}
@@ -182,7 +188,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
         role="listbox"
         aria-label="Songs"
         // Room under the list for the buttons, and the offer on top of them when there is one
-        style={{ left: '36%', right: u(4), top: u(18), bottom: adOffer ? `calc(${u(22.4)} + max(44px, ${u(10)}))` : u(21), gap: u(1.2), paddingRight: u(1) }}
+        style={{ ...(short ? { left, right: u(2), top: u(3), bottom: u(3) } : { left: '36%', right: u(4), top: u(18), bottom: adOffer ? `calc(${u(22.4)} + max(44px, ${u(10)}))` : u(21) }), gap: u(1.2), paddingRight: u(1) }}
       >
         {tracks.map((t, i) => {
           const sel = t.id === selected.id;
@@ -242,7 +248,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
                   ))}
                 </span>
               )}
-              <span className="font-mono font-extrabold shrink-0 text-right whitespace-nowrap max-[700px]:hidden" style={{ fontSize: `max(11px, ${u(2.1)})`, width: `max(52px, ${u(11)})`, color: sel ? '#000' : 'var(--muted)' }}>
+              <span className={`font-mono font-extrabold shrink-0 text-right whitespace-nowrap ${short ? 'hidden' : ''}`} style={{ fontSize: `max(11px, ${u(2.1)})`, width: `max(52px, ${u(11)})`, color: sel ? '#000' : 'var(--muted)' }}>
                 {Math.round(t.bpm)} BPM
               </span>
               <span className="arc-display shrink-0 text-center" style={{ fontSize: u(4.2), width: u(7), color: best ? (sel ? 'var(--pink)' : '#fff') : sel ? '#9a9cab' : '#3c4363' }}>
@@ -268,13 +274,13 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
       </div>
 
       {/* Fight, with the ad offer (when there is one) sitting right on top, the same width */}
-      <div className="absolute flex flex-col items-stretch" style={{ right: u(4), bottom: u(4), gap: u(1.2) }}>
+      <div className="absolute flex flex-col items-stretch" style={{ ...(short ? { left: u(3), width: `calc(${left} - ${u(6)})` } : { right: u(4) }), bottom: u(short ? 3 : 4), gap: u(1.2) }}>
         {adOffer && <AdOfferButton offer={adOffer} />}
         <div className="flex justify-end" style={{ gap: u(1.6) }}>
           <SlantButton variant="alt" size="lg" hotkey="P" onClick={() => onPracticeTrack(selected)} style={{ fontSize: u(4.2) }} title="Practice: getting hit doesn't end the song, and nothing counts toward unlocks or records">
             Practice
           </SlantButton>
-          <SlantButton variant="hot" size="lg" hotkey="ENTER" onClick={() => onPlayTrack(selected)} className="arc-pulse" style={{ padding: `0 ${u(7)}`, fontSize: u(7.4) }}>
+          <SlantButton variant="hot" size="lg" hotkey="ENTER" onClick={() => onPlayTrack(selected)} className={`arc-pulse ${short ? 'flex-1' : ''}`} style={{ padding: `0 ${u(short ? 3 : 7)}`, fontSize: u(7.4) }}>
             Fight!
           </SlantButton>
         </div>

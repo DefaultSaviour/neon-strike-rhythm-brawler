@@ -8,7 +8,7 @@ import { BodyJoints, bodyFill, drawNeonBody, neonHead, neonLimb } from './neonBo
 import { LIMB_WIDTH } from '../game/bodyProportions';
 import { trailingScarf } from '../game/motion';
 import { drawGemGlow, drawStrikerSpriteScarf, helmetCentre, strikerSpritesReady } from './strikerSprites';
-import { drawHeroLooseArm, drawAtHeadPoint, drawHeroSpriteBody, heroDrawnArm, heroDrawnLeg, heroDrawnPose, heroGunMuzzle, heroHeadCentre, heroHeadMiddle, heroPiecePoint, heroSwordHandsReady, heroStanding, heroSpritesReady, heroTopHeadReady, heroTopTorsoReady, type HeroSpriteGrip, type HeroSpriteHold } from './heroSprites';
+import { drawHeroLooseArm, drawAtHeadPoint, drawHeroSpriteBody, heroDrawnArm, heroDrawnLeg, heroDrawnPose, heroGunMuzzle, heroHeadCentre, heroHeadMiddle, heroPiecePoint, heroSwordHandsReady, heroStanding, heroSpritesReady, heroStillLoading, heroTopHeadReady, heroTopTorsoReady, type HeroSpriteGrip, type HeroSpriteHold } from './heroSprites';
 import { drawDragonSpiritSprite, dragonSpiritReady } from './dragonSpirit';
 import { graphicsLevel } from './graphicsLevel';
 import { drawPictureHere } from './pictures';
@@ -84,6 +84,7 @@ export function applyHeroBuild(ctx: Ctx, hero: HeroId | undefined, facing: 1 | -
 }
 
 export function drawFighter(ctx: Ctx, skeleton: SkeletonPose, opts: FighterDrawOptions) {
+  if (heroStillLoading(opts.hero ?? 'striker')) return;
   ctx.save();
   if (!opts.noBuild) applyHeroBuild(ctx, opts.hero, opts.facing, opts.inGame, opts.tier.ascended);
   drawFighterBody(ctx, skeleton, opts);

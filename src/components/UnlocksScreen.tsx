@@ -4,7 +4,8 @@ import { LifetimeStats, progressText, UNLOCK_ORDER, unlockProgress } from '../ga
 import { fighterTier } from '../game/fighterTier';
 import { AdOffer, ArcadeScreen, FitText, HeroFigure, SlantButton } from './arcade/ui';
 import { ShowcaseCounter, showcaseCombo, wrapIndex } from './arcade/fighterCarousel';
-import { GoalBar, heardBeat, InfoName, InfoTags, u, UnlockCarousel, UnlockFooter, UnlockHeader, UnlockInfo, useCarouselKeys, useSeenAfterLook } from './arcade/UnlockCarousel';
+import { BESIDE, GoalBar, heardBeat, InfoName, InfoTags, u, UnlockCarousel, UnlockFooter, UnlockHeader, UnlockInfo, useCarouselKeys, useSeenAfterLook } from './arcade/UnlockCarousel';
+import { SHORT_MENU, useMedia } from './useMedia';
 
 /**
  * The Fighters tab of Unlocks, arcade style: every fighter in a carousel, in
@@ -86,11 +87,12 @@ export const UnlocksScreen: React.FC<UnlocksScreenProps> = ({ stats, selectedHer
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [showcaseBeat]);
+  const short = useMedia(SHORT_MENU);
   const hits = showcaseCombo(beatsIn);
   const tier = fighterTier(hits);
 
   return (
-    <ArcadeScreen label="Fighters" stripes="flat">
+    <ArcadeScreen label="Fighters" stripes="flat" className="is-roomy">
       <UnlockHeader title="Fighters" onClose={onClose} offer={adOffer} tabs={tabs} />
 
       <UnlockCarousel
@@ -122,7 +124,7 @@ export const UnlocksScreen: React.FC<UnlocksScreenProps> = ({ stats, selectedHer
 
       {/* The combo the fighter in focus is building */}
       {unlocked && (
-        <div className="absolute pointer-events-none arc-in-right" style={{ left: `calc(50% + ${u(19)})`, top: u(19), animationDelay: '0.2s' }} aria-hidden="true">
+        <div className="absolute pointer-events-none arc-in-right" style={{ left: `calc(${short ? `${BESIDE} / 2` : '50%'} + ${u(short ? 12 : 19)})`, top: u(19), animationDelay: '0.2s' }} aria-hidden="true">
           <div className="flex items-baseline" style={{ gap: u(1) }}>
             <span key={hits} className="arc-display arc-split" style={{ fontSize: u(10), color: 'var(--yellow)', animation: 'arc-stamp 0.18s cubic-bezier(0.2, 0.9, 0.2, 1) both', ['--tilt' as string]: '0deg' }}>
               {hits}

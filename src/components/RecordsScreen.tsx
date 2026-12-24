@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SHORT_MENU, useMedia } from './useMedia';
 import type { LifetimeStats } from '../game/heroUnlocks';
 import { byCombo, byScore, playTime, shortNumber, SongRecord } from '../game/records';
 import { ArcadeScreen, ArcadeSwitch, FitText, SlantButton } from './arcade/ui';
@@ -67,8 +68,10 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
     ['Play time', playTime(stats.playSeconds), '#fff'],
   ];
 
+  const short = useMedia(SHORT_MENU);
+
   return (
-    <ArcadeScreen label="Records" stripes="records">
+    <ArcadeScreen label="Records" stripes="records" className="is-roomy">
       {/* Header */}
       <div className="absolute flex items-center" style={{ left: u(5), top: u(4), gap: u(2) }}>
         <SlantButton onClick={onClose} aria-label="Back" className="arc-in-left" style={{ width: u(12), padding: 0 }}>
@@ -85,15 +88,15 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
         aria-label="Lifetime"
         style={{ left: 0, top: u(18), bottom: 0, width: '36%', background: 'linear-gradient(160deg, #1a0b18, rgba(7,7,12,0) 75%)', clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
       >
-        <div className="absolute flex flex-col" style={{ left: u(5), right: u(9), top: u(3), gap: u(2.4) }}>
-          <div className="font-black tracking-[0.25em] text-[color:var(--pink)]" style={{ fontSize: small }}>
+        <div className="absolute flex flex-col" style={{ left: u(5), right: u(short ? 6 : 9), top: u(short ? 0 : 3), gap: u(short ? 1.6 : 2.4) }}>
+          <div className={`font-black tracking-[0.25em] text-[color:var(--pink)] ${short ? 'hidden' : ''}`} style={{ fontSize: small }}>
             LIFETIME
           </div>
           <div>
             <div className="font-black uppercase tracking-[0.16em] text-[color:var(--muted)]" style={{ fontSize: small }}>
               Total score
             </div>
-            <div className="arc-display arc-skew text-[color:var(--yellow)]" style={{ fontSize: u(9.5), textShadow: `${u(0.5)} ${u(0.5)} 0 #000` }}>
+            <div className="arc-display arc-skew text-[color:var(--yellow)]" style={{ fontSize: u(short ? 8 : 9.5), textShadow: `${u(0.5)} ${u(0.5)} 0 #000` }}>
               {stats.totalScore.toLocaleString()}
             </div>
           </div>
@@ -113,7 +116,7 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
             <div className="font-black uppercase tracking-[0.16em] text-[color:var(--muted)]" style={{ fontSize: small }}>
               Biggest combo
             </div>
-            <div className="arc-display arc-skew" style={{ fontSize: u(8), color: 'var(--cyan)', textShadow: `${u(0.5)} ${u(0.5)} 0 #000` }}>
+            <div className="arc-display arc-skew" style={{ fontSize: u(short ? 6.4 : 8), color: 'var(--cyan)', textShadow: `${u(0.5)} ${u(0.5)} 0 #000` }}>
               {stats.bestCombo.toLocaleString()}×
             </div>
           </div>

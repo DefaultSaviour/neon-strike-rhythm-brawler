@@ -95,7 +95,7 @@ export const StancesScreen: React.FC<StancesScreenProps> = ({ stats, selected, i
   const beforeLabel = ENEMY_MOTION_STYLES.find((m) => m.id === before)?.label;
 
   return (
-    <ArcadeScreen label="Stances" stripes="flat">
+    <ArcadeScreen label="Stances" stripes="flat" className="is-roomy">
       <UnlockHeader
         title="Stances"
         onClose={onClose}

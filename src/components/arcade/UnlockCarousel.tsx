@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../../audio/audioEngine';
-import { AdOffer, AdOfferButton, FOOT_ROOM, SlantButton } from './ui';
+import { AdOffer, AdOfferButton, FitText, FOOT_ROOM, SlantButton } from './ui';
+import { arcadeUnit, SHORT_MENU, useMedia } from '../useMedia';
 import { carouselOffset, placeAt, releaseSteps, TAP_PX, wrapOffset } from './fighterCarousel';
 
 /**
@@ -88,6 +89,9 @@ export const UnlockCarousel: React.FC<{
   /** Hide the ‹ › buttons and ignore drags and taps (the unlock popup) */
   still?: boolean;
 }> = ({ label, count, focus, onMove, keyAt, nameAt, isNewAt, render, floorColor, spin = 0, still = false }) => {
+  // On a phone: on the left of the screen and a lot bigger, with the words beside it (see UnlockInfo), not under it
+  const beside = useMedia(SHORT_MENU) && !still;
+  const box = beside ? { w: 80, h: 58, bottom: 6 } : { w: BOX_W, h: BOX_H, bottom: BOX_BOTTOM };
   // Dragging: how many places the finger has turned the ring so far (fractions too). A drag isn't a tap on a side one.
   const [drag, setDrag] = useState(0);
   const swiped = useRef(false);
@@ -100,7 +104,7 @@ export const UnlockCarousel: React.FC<{
     if (e.button !== 0 || still) return;
     const startX = e.clientX;
     // One place is as far apart as the one in focus and the next (in px, for this screen)
-    const stepPx = 44 * Math.min(window.innerHeight / 100, window.innerWidth * 0.005625);
+    const stepPx = 44 * arcadeUnit(beside);
     swiped.current = false;
     // The last moment or so of the drag, for how fast it was going when the finger let go
     let lastX = startX;
@@ -131,7 +135,7 @@ export const UnlockCarousel: React.FC<{
   };
 
   return (
-    <>
+    <div className="absolute inset-y-0 left-0" style={{ width: beside ? BESIDE : '100%' }}>
       {/* The floor the one in focus stands on */}
       <div
         aria-hidden="true"
@@ -142,7 +146,7 @@ export const UnlockCarousel: React.FC<{
           marginInline: 'auto',
           animationDelay: '0.06s',
           // Centred on the feet (which stand FOOT_ROOM up from the bottom of their box)
-          bottom: u(BOX_BOTTOM + (FOOT_ROOM * BOX_H * 0.85) / 150 - 3.5),
+          bottom: u(box.bottom + (FOOT_ROOM * box.h * 0.85) / 150 - 3.5),
           width: u(56),
           height: u(7),
           background: `radial-gradient(closest-side, ${floorColor}55, transparent)`,
@@ -152,7 +156,7 @@ export const UnlockCarousel: React.FC<{
 
       <div
         className="absolute inset-x-0 select-none"
-        style={{ top: u(16), bottom: u(BOX_BOTTOM - 4), touchAction: 'none' }}
+        style={{ top: u(16), bottom: u(box.bottom - 4), touchAction: 'none' }}
         onPointerDown={onPointerDown}
         role="group"
         aria-roledescription="carousel"
@@ -162,7 +166,7 @@ export const UnlockCarousel: React.FC<{
           const off = carouselOffset(i, focus, count);
           // Where it is right now, with the drag or the spin (a fraction of a place, or several)
           const at = wrapOffset(off + drag + spin, count);
-          if (Math.abs(at) > 3.5) return null;
+          if (Math.abs(at) > (beside ? 1.6 : 3.5)) return null;
           const place = placeAt(at);
           const inFocus = off === 0;
           return (
@@ -171,10 +175,10 @@ export const UnlockCarousel: React.FC<{
               className="absolute pointer-events-none"
               aria-hidden={!inFocus}
               style={{
-                left: `calc(50% - ${u(BOX_W / 2)})`,
+                left: `calc(50% - ${u(box.w / 2)})`,
                 bottom: u(4),
-                width: u(BOX_W),
-                height: u(BOX_H),
+                width: u(box.w),
+                height: u(box.h),
                 zIndex: Math.round(20 - Math.abs(at) * 2),
                 opacity: place.opacity,
                 transformOrigin: '50% 100%',
@@ -197,7 +201,7 @@ export const UnlockCarousel: React.FC<{
                   style={{ left: '28%', width: '44%', top: '12%', bottom: 0, background: 'none', border: 0 }}
                 />
               )}
-              {Math.abs(off) === 1 && isNewAt?.(i) && (
+              {!beside && Math.abs(off) === 1 && isNewAt?.(i) && (
                 <span className="absolute arc-tag" style={{ left: '50%', top: '4%', transform: 'translateX(-50%) skewX(-14deg)', background: 'var(--pink)', color: '#fff', fontSize: u(4) }}>
                   NEW
                 </span>
@@ -209,24 +213,38 @@ export const UnlockCarousel: React.FC<{
 
       {!still && (
         <>
-          <div className="absolute z-20 arc-in-left" style={{ left: u(4), top: u(38), animationDelay: '0.12s' }}>
+          <div className="absolute z-20 arc-in-left" style={{ left: u(4), top: u(beside ? 22 : 38), animationDelay: '0.12s' }}>
             <SlantButton onClick={() => onMove(-1)} aria-label="Previous" style={{ width: u(12), padding: 0 }}>
               ‹
             </SlantButton>
           </div>
-          <div className="absolute z-20 arc-in-right" style={{ right: u(4), top: u(38), animationDelay: '0.12s' }}>
+          <div className="absolute z-20 arc-in-right" style={{ right: u(4), top: u(beside ? 22 : 38), animationDelay: '0.12s' }}>
             <SlantButton onClick={() => onMove(1)} aria-label="Next" style={{ width: u(12), padding: 0 }}>
               ›
             </SlantButton>
           </div>
         </>
       )}
-    </>
+    </div>
   );
 };
 
-/** The info under the one in focus: a column centred at the bottom, sliding in with the rest. */
-export const UnlockInfo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+/** On a phone: how much of the width the carousel (or the backdrop stage) has. The words have the rest. */
+export const BESIDE = '58%';
+
+/** The info under the one in focus: a column centred at the bottom, sliding in with the rest. On a phone: beside it. */
+export const UnlockInfo: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  if (useMedia(SHORT_MENU))
+    return (
+      <section
+        className="absolute flex flex-col items-start justify-center text-left z-20 arc-in-right arc-side-info"
+        aria-live="polite"
+        style={{ left: BESIDE, right: u(4), top: u(20), bottom: u(10), gap: u(2), animationDelay: '0.14s' }}
+      >
+        {children}
+      </section>
+    );
+  return (
   <section
     className="absolute flex flex-col items-center text-center z-20 arc-in-left"
     aria-live="polite"
@@ -234,7 +252,8 @@ export const UnlockInfo: React.FC<{ children: React.ReactNode }> = ({ children }
   >
     {children}
   </section>
-);
+  );
+};
 
 /** Over the name: where it is in the ring ("3/16") with NEW or LOCKED, or a message after an ad. */
 export const InfoTags: React.FC<{ index: number; count: number; fresh?: boolean; locked: boolean; notice?: string | null }> = ({ index, count, fresh, locked, notice }) => (
@@ -265,8 +284,8 @@ export const InfoTags: React.FC<{ index: number; count: number; fresh?: boolean;
 
 /** The big name of the one in focus (it slides in each time a new one comes into focus). */
 export const InfoName: React.FC<{ name: string; locked: boolean }> = ({ name, locked }) => (
-  <h3 key={name} className="arc-display arc-skew arc-split m-0 whitespace-nowrap arc-in-right" style={{ fontSize: u(7.4), color: locked ? '#aeb3c8' : '#fff', animationDuration: '0.25s' }}>
-    {name}
+  <h3 key={name} className="arc-display arc-skew arc-split m-0 whitespace-nowrap arc-in-right max-w-full" style={{ fontSize: u(7.4), color: locked ? '#aeb3c8' : '#fff', animationDuration: '0.25s' }}>
+    <FitText>{name}</FitText>
   </h3>
 );
 
@@ -285,7 +304,7 @@ export const GoalBar: React.FC<{ fraction: number; text: string }> = ({ fraction
 /** Bottom corners: how many are earned, and the keys (hidden on touch screens). */
 export const UnlockFooter: React.FC<{ earned: number; count: number }> = ({ earned, count }) => (
   <>
-    <div className="absolute font-black tracking-[0.2em] text-[color:var(--muted)] arc-in-left" style={{ left: u(5), bottom: u(4), fontSize: small, animationDelay: '0.2s' }}>
+    <div className="absolute font-black tracking-[0.2em] text-[color:var(--muted)] arc-in-left" style={{ ...(useMedia(SHORT_MENU) ? { right: u(5) } : { left: u(5) }), bottom: u(4), fontSize: small, animationDelay: '0.2s' }}>
       <span className="text-[color:var(--yellow)]">{earned}</span>/{count} EARNED
     </div>
     <UnlockKeys />

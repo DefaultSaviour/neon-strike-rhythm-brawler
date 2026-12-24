@@ -125,6 +125,8 @@ export function recolourCyan(img: HTMLImageElement, color: string, key: string, 
   if (cached) return cached;
   const w = img.naturalWidth;
   const h = img.naturalHeight;
+  // (not there yet, or never: there is nothing to colour, and trying to stops whatever is being drawn)
+  if (!w || !h || !img.complete) return img;
   const out = makePicture(w, h, (cx) => {
     cx.drawImage(img, 0, 0);
     const data = cx.getImageData(0, 0, w, h);

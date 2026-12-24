@@ -44,7 +44,7 @@ export const PauseScreen: React.FC<{
         <span className="on-touch">↻ TURN YOUR PHONE SIDEWAYS</span>
         <span className="on-mouse">↔ MAKE THE WINDOW WIDER</span>
       </div>
-      <div className="arc-screen" role="dialog" aria-label="Paused">
+      <div className="arc-screen is-roomy" role="dialog" aria-label="Paused">
         {/* The slanted panel, with a pink edge along its slant */}
         <div className="arc-pause-edge arc-in-left" aria-hidden="true" />
         <div className="arc-pause-panel arc-in-left" aria-hidden="true" />

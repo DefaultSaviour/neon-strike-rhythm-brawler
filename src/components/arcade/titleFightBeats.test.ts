@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPAWN_DISTANCE } from '../../game/layout';
-import { approachSpeed, firstNoteFrom, HIT_FLASH_SEC, TITLE_HIT_X, titleEnemyAt, titleEnemyLook, TITLE_COMBO_LOOP, titleCombo, titleEnemyRange, titleStrike } from './titleFightBeats';
+import { approachSpeed, firstNoteFrom, REHEARSAL, REHEARSAL_PERIOD, REHEARSAL_SEC, HIT_FLASH_SEC, TITLE_HIT_X, titleEnemyAt, titleEnemyLook, TITLE_COMBO_LOOP, titleCombo, titleEnemyRange, titleStrike } from './titleFightBeats';
 import { fighterTier } from '../../game/fighterTier';
 import { getHero } from '../../game/heroes';
 import { STILL_DRIFT } from '../../game/combo';
@@ -94,5 +94,15 @@ describe("the title fighter's tiers", () => {
     // Tier 4 (30 to 49) and the top form get 20 hits each, every time round
     expect(tiers.slice(0, TITLE_COMBO_LOOP).filter((t) => t === 30)).toHaveLength(20);
     expect(tiers.slice(0, TITLE_COMBO_LOOP).filter((t) => t === 50)).toHaveLength(20);
+  });
+});
+
+describe('the fight before there is sound', () => {
+  it('sends an enemy on every beat, in order, and leaves a gap before it goes round again', () => {
+    const times = REHEARSAL.map((n) => n.time);
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    expect(Math.max(...times.slice(1).map((t, i) => t - times[i]))).toBeLessThanOrEqual(REHEARSAL_PERIOD + 1e-9);
+    expect(times[0]).toBeGreaterThan(1);
+    expect(times[times.length - 1]).toBeLessThan(REHEARSAL_SEC - 0.4);
   });
 });

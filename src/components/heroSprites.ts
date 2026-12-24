@@ -34,6 +34,8 @@ type PartName = HeroPartName | TopPartName | HandPartName;
 interface Loaded {
   images: Map<PartName, HTMLImageElement>;
   count: number;
+  /** When its pictures were asked for (ms) */
+  since: number;
 }
 const loaded = new Map<string, Loaded>();
 
@@ -46,7 +48,7 @@ function load(hero: string): Loaded | null {
   const had = loaded.get(hero);
   if (had) return had;
   if (typeof Image === 'undefined') return null;
-  const entry: Loaded = { images: new Map(), count: 0 };
+  const entry: Loaded = { images: new Map(), count: 0, since: performance.now() };
   loaded.set(hero, entry);
   for (const name of HERO_PART_NAMES) {
     const img = new Image();
@@ -63,14 +65,42 @@ function load(hero: string): Loaded | null {
   }
   return entry;
 }
-// Start loading every fighter's pictures straight away, so they are ready by the time one is picked. The enemies' wait
-// until it is known which set is played: nobody needs the pictures of a set they never pick.
-const ENEMIES = new Set((Object.keys(ENEMY_SETS) as EnemySet[]).flatMap(enemySetArt));
-for (const hero of Object.keys(HERO_PARTS)) if (!ENEMIES.has(hero)) load(hero);
 
-/** Start loading the pictures of this set of enemies */
-export function preloadEnemySet(set: EnemySet) {
-  for (const who of enemySetArt(set)) load(who);
+// (their pictures wait until it is known which set is played: nobody needs those of a set they never pick)
+const ENEMIES = new Set((Object.keys(ENEMY_SETS) as EnemySet[]).flatMap(enemySetArt));
+
+/**
+ * The pictures of the fighters nobody plays with yet, one fighter after another once those of `first` have come. All at
+ * once at the start, the picked fighter's own came nearly last: five seconds on a middling line. (Whoever is drawn
+ * before that is loaded then.) Returns a way to stop.
+ */
+export function loadTheRest(first: string[]): () => void {
+  const queue = Object.keys(HERO_PARTS).filter((hero) => !ENEMIES.has(hero) && !first.includes(hero));
+  let waitFor = first;
+  let since = performance.now();
+  const timer = window.setInterval(() => {
+    // (one that never comes must not hold up the others)
+    if (performance.now() - since < 8000 && !waitFor.every((who) => !hasHeroSprites(who) || heroPicturesAllIn(who))) return;
+    const next = queue.shift();
+    if (!next) return window.clearInterval(timer);
+    load(next);
+    waitFor = [next];
+    since = performance.now();
+  }, 60);
+  return () => window.clearInterval(timer);
+}
+
+/** Start loading the pictures of this set of enemies, but the fighter's own first: he is on the first screen. Returns a way to stop. */
+export function preloadEnemySet(set: EnemySet, fighter: string): () => void {
+  if (hasHeroSprites(fighter)) load(fighter);
+  const from = performance.now();
+  let timer = 0;
+  const look = () => {
+    if (hasHeroSprites(fighter) && !heroPicturesAllIn(fighter) && performance.now() - from < 8000) timer = window.setTimeout(look, 30);
+    else for (const who of enemySetArt(set)) load(who);
+  };
+  look();
+  return () => window.clearTimeout(timer);
 }
 
 /** True once the whole picture has come */
@@ -135,6 +165,16 @@ export function heroSpritesReady(hero: string | undefined): hero is string {
   return load(hero)?.count === HERO_PART_NAMES.length;
 }
 
+/** After this long (ms) without its pictures, the simple neon figure is better than nobody */
+const PATIENCE = 10000;
+
+/** Its pictures are still on the way: draw nothing yet. (The simple figure used to flash up at the start.) */
+export function heroStillLoading(hero: string | undefined): boolean {
+  if (!hasHeroSprites(hero)) return false;
+  const entry = load(hero);
+  return !!entry && entry.count < HERO_PART_NAMES.length && performance.now() - entry.since < PATIENCE;
+}
+
 /** True once every picture there is of this one has come, its wings and front view too (or has failed) */
 export function heroPicturesAllIn(hero: string): boolean {
   return heroSpritesReady(hero) && [...loaded.get(hero)!.images.values()].every((img) => img.complete);
@@ -187,6 +227,7 @@ function silhouette(img: HTMLImageElement, key: string): CanvasImageSource {
   const had = silhouettes.get(key);
   if (had) return had;
   const { naturalWidth: w, naturalHeight: h } = img;
+  if (!w || !h || !img.complete) return img;
   const out = makePicture(w, h, (cx) => {
     cx.drawImage(img, 0, 0);
     cx.globalCompositeOperation = 'source-in';
@@ -220,6 +261,7 @@ function halved(hero: string, name: PartName, color: string, times: number): Can
   const key = `${hero}:${name}:${color}:${times}`;
   const had = halves.get(key);
   if (had) return had;
+  if (!pictureIn(loaded.get(hero)!.images.get(name))) return partIn(hero, name, color);
   const from = times > 1 ? halved(hero, name, color, times - 1) : partIn(hero, name, color);
   const began = performance.now();
   const { naturalWidth, naturalHeight } = loaded.get(hero)!.images.get(name)!;

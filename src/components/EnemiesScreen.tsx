@@ -47,7 +47,7 @@ export const EnemiesScreen: React.FC<EnemiesScreenProps> = ({ selected, onSelect
   useCarouselKeys(move, chosen ? null : () => onSelect(set.id), onClose);
 
   return (
-    <ArcadeScreen label="Enemies" stripes="flat">
+    <ArcadeScreen label="Enemies" stripes="flat" className="is-roomy">
       <UnlockHeader title="Enemies" onClose={onClose} tabs={tabs} />
 
       <UnlockCarousel
