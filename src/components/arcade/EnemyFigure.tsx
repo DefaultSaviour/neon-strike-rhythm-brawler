@@ -8,6 +8,9 @@ import { drawEnemyArt } from '../enemyArt';
 import { FOOT_ROOM } from './ui';
 import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
 
+/** Black, outlined faintly so it shows on the dark screen */
+const LOCKED_LOOK: React.CSSProperties = { filter: `brightness(0) drop-shadow(0 0 1px rgba(160,170,210,0.9)) drop-shadow(0 0 calc(var(--u) * 1.2) rgba(160,170,210,0.35))` };
+
 type BeatNow = () => { beat: number; since: number; period: number };
 
 /** One enemy, its feet at y = 68 (the caller has put the origin over them), with the thump on the floor when it `stomps` */
@@ -123,7 +126,7 @@ export const EnemyFigure: React.FC<{
   const ref = useRef<HTMLCanvasElement | null>(null);
   useMenuCanvas(ref, beatNow, stomps, (ctx, beatPos) => drawMenuEnemy(ctx, stance, band, tier, beatPos, stomps && !locked));
   // Locked: black, outlined faintly so it shows on the dark screen (as HeroFigure)
-  const shown = locked ? { ...style, filter: `brightness(0) drop-shadow(0 0 1px rgba(160,170,210,0.9)) drop-shadow(0 0 calc(var(--u) * 1.2) rgba(160,170,210,0.35))` } : style;
+  const shown = locked ? { ...style, ...LOCKED_LOOK } : style;
   return <canvas ref={ref} className={`block ${className}`} style={shown} aria-hidden="true" />;
 };
 
@@ -136,8 +139,8 @@ const LINEUP: Array<{ band: FrequencyBand; x: number; y: number; size: number }>
   { band: 'sub', x: 0, y: 0, size: 0.96 },
 ];
 
-/** Three enemies of a set, one for each sound, dancing in your stance; every eight beats the next three take over. */
-export const EnemyLineup: React.FC<{ set: EnemySet; stance: EnemyMotionStyle; beatNow: BeatNow; inFocus: boolean; className?: string }> = ({ set, stance, beatNow, inFocus, className = '' }) => {
+/** Three enemies of a set, one for each sound, dancing in your stance; every eight beats the next three take over. Locked: black, as EnemyFigure. */
+export const EnemyLineup: React.FC<{ set: EnemySet; stance: EnemyMotionStyle; beatNow: BeatNow; inFocus: boolean; locked?: boolean; className?: string }> = ({ set, stance, beatNow, inFocus, locked = false, className = '' }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useMenuCanvas(ref, beatNow, inFocus, (ctx, beatPos) =>
     withEnemySet(set, () => {
@@ -148,10 +151,10 @@ export const EnemyLineup: React.FC<{ set: EnemySet; stance: EnemyMotionStyle; be
         ctx.translate(x, y + 68);
         ctx.scale(size, size);
         ctx.translate(0, -68);
-        drawMenuEnemy(ctx, stance, band, tier, beatPos + (i % 2), inFocus);
+        drawMenuEnemy(ctx, stance, band, tier, beatPos + (i % 2), inFocus && !locked);
         ctx.restore();
       });
     })
   );
-  return <canvas ref={ref} className={`block ${className}`} aria-hidden="true" />;
+  return <canvas ref={ref} className={`block ${className}`} style={locked ? LOCKED_LOOK : undefined} aria-hidden="true" />;
 };

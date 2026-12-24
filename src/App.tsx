@@ -17,7 +17,8 @@ import { OptionsScreen } from './components/OptionsScreen';
 import { StancesScreen } from './components/StancesScreen';
 import { EnemiesScreen } from './components/EnemiesScreen';
 import { forgetOthers, loadTheRest, preloadEnemySet, prepareColours, SILHOUETTE } from './components/heroSprites';
-import { enemySetArt, enemySetColours, enemySetInUse } from './game/enemyStyles';
+import { type EnemySet, enemySetArt, enemySetColours, enemySetInUse } from './game/enemyStyles';
+import { enemySetInfo, nextEnemySet } from './game/enemySetUnlocks';
 import { FIGHTER_TIERS } from './game/fighterTier';
 import { RecordsScreen } from './components/RecordsScreen';
 import { BackdropScreen } from './components/BackdropScreen';
@@ -301,6 +302,9 @@ export default function App() {
       if (engine.lastScore?.newBest && engine.runUnlocks.length === 0) audioEngine.playUnlockFanfare();
       if (engine.runUnlocks.length > 0) setFanfare({ unlocks: engine.runUnlocks, offer: adsOnRef.current ? adOffer(engine.lifetimeStats) : null });
     };
+    // (an offer of new enemies: their pictures, before the popup shows them)
+    const offered = adsOnRef.current ? adOffer(engine.lifetimeStats) : null;
+    for (const u of [...engine.runUnlocks, offered]) if (u?.kind === 'enemies') preloadEnemySet(u.id as EnemySet, engine.hero.id);
     // Practice play counts toward the next ad too (adClockSeconds)
     if (!midgameAdDue(engine.adClockSeconds, playSecondsAtLastAd.current, AD_TEST ? 0 : undefined)) {
       celebrate();
@@ -404,6 +408,17 @@ export default function App() {
     });
   }, [watchRewardedAd, engine, handleUpdateSettings]);
 
+  /** Watch a rewarded ad for the next set of enemies, and fight them from now on. */
+  const handleWatchEnemiesAd = useCallback(() => {
+    const id = nextEnemySet(engine.lifetimeStats);
+    if (!id) return;
+    void watchRewardedAd(() => {
+      if (!engine.unlockEnemySetWithAd(id)) return;
+      handleUpdateSettings({ enemySet: id });
+      setMenuNotice(`New enemies unlocked: ${enemySetInfo(id)?.label}!`);
+    });
+  }, [watchRewardedAd, engine, handleUpdateSettings]);
+
   /** Watch a rewarded ad for the next backdrop piece, and put it up straight away. */
   const handleWatchBackdropAd = useCallback(() => {
     void watchRewardedAd(() => {
@@ -451,6 +466,7 @@ export default function App() {
   const equipUnlock = (u: RunUnlock) => {
     if (u.kind === 'hero') handleUpdateSettings({ hero: u.id as HeroId });
     else if (u.kind === 'stance') handleUpdateSettings({ enemyMotion: u.id as EnemyMotionStyle });
+    else if (u.kind === 'enemies') handleUpdateSettings({ enemySet: u.id as EnemySet });
     else {
       const layer = backdropLayerOf(u.id);
       if (layer) handleUpdateSettings({ backdrop: { ...engine.backdrop, [layer]: u.id } });
@@ -458,7 +474,7 @@ export default function App() {
     markSeen(u.kind, u.id);
   };
   const isEquipped = (u: RunUnlock) =>
-    u.kind === 'hero' ? engine.hero.id === u.id : u.kind === 'stance' ? engine.enemyMotion === u.id : Object.values(engine.backdrop).includes(u.id);
+    u.kind === 'enemies' ? enemySetInUse() === u.id : u.kind === 'hero' ? engine.hero.id === u.id : u.kind === 'stance' ? engine.enemyMotion === u.id : Object.values(engine.backdrop).includes(u.id);
   /** Watch a rewarded ad for the after-song offer: unlocked and equipped straight away. */
   const takeOffer = (u: RunUnlock) => {
     void watchRewardedAd(() => {
@@ -653,7 +669,13 @@ export default function App() {
       {menuScreen === 'unlocks' && unlockTab === 'enemies' && (
         <EnemiesScreen
           tabs={unlockTabs}
+          stats={engine.lifetimeStats}
           selected={enemySetInUse()}
+          isUnlocked={(id) => engine.isEnemySetUnlocked(id)}
+          onWatchAd={adAvailable ? handleWatchEnemiesAd : undefined}
+          adBusy={adBusy}
+          adsOffNote={adsOffNote}
+          notice={menuNotice}
           stance={engine.enemyMotion}
           isNew={(id) => unseen.enemies.includes(id)}
           onSeen={(id) => markSeen('enemies', id)}

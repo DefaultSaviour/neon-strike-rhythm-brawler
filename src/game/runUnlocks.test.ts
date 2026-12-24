@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BACKDROP_MILESTONES, BACKDROP_UNLOCK_PATH } from './backdrops';
 import type { HeroId } from './heroes';
 import { AD_HERO_BITS, addRun, EMPTY_STATS, HERO_UNLOCKS, heroesOpenedByAd, isHeroUnlocked, LifetimeStats, loadStats, saveStats, UNLOCK_ORDER, withAdHero } from './heroUnlocks';
+import { ENEMY_SET_ORDER, withAdEnemySet } from './enemySetUnlocks';
+import type { EnemySet } from './enemyStyles';
 import { adOffer, backdropLayerOf, unlocksBetween } from './runUnlocks';
 import { SECONDS_PER_STANCE, STANCE_UNLOCK_ORDER } from './stanceUnlocks';
 
@@ -31,20 +33,24 @@ describe('what a song unlocked', () => {
 });
 
 describe('the ad offer', () => {
-  it('is The Bride while she is locked', () => {
-    expect(adOffer(EMPTY_STATS)).toEqual({ kind: 'hero', id: 'bride' });
+  it('is the OAPs first, then The Bride', () => {
+    expect(adOffer(EMPTY_STATS)).toEqual({ kind: 'enemies', id: 'oaps' });
+    expect(adOffer(withAdEnemySet(EMPTY_STATS, 'oaps'))).toEqual({ kind: 'hero', id: 'bride' });
+    // (earned by playing before any ad: the same)
+    expect(adOffer(stats({ songsCleared: 3 }))).toEqual({ kind: 'hero', id: 'bride' });
   });
 
-  it('then takes turns: a stance, a hero, a stance, a hero', () => {
-    let s = stats({ heroAds: 1 });
+  it('then takes turns: a stance, a hero, a set of enemies, and round again', () => {
+    let s = withAdEnemySet(stats({ heroAds: 1 }), 'oaps');
     const seen: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       const offer = adOffer(s)!;
       seen.push(offer.kind);
-      s = offer.kind === 'stance' ? { ...s, adUnlocks: s.adUnlocks + 1 } : withAdHero(s, offer.id as HeroId);
+      s = offer.kind === 'stance' ? { ...s, adUnlocks: s.adUnlocks + 1 } : offer.kind === 'enemies' ? withAdEnemySet(s, offer.id as EnemySet) : withAdHero(s, offer.id as HeroId);
       expect(isHeroUnlocked('bride', s)).toBe(true);
     }
-    expect(seen).toEqual(['stance', 'hero', 'stance', 'hero', 'stance', 'hero']);
+    // (the ninjas are the last set: after them it is the next one's turn)
+    expect(seen).toEqual(['stance', 'hero', 'enemies', 'stance', 'hero', 'enemies', 'stance', 'hero']);
   });
 
   it('starts with a stance after The Bride, however she was earned', () => {
@@ -53,12 +59,13 @@ describe('the ad offer', () => {
 
   it('offers the next locked hero on the path, skipping ones already earned by playing', () => {
     // One stance bought, so it's a hero's turn: The One (complete a song) is already earned
-    expect(adOffer(stats({ heroAds: 1, adUnlocks: 1, songsCleared: 1 }))).toEqual({ kind: 'hero', id: 'dragon' });
+    expect(adOffer(withAdEnemySet(stats({ heroAds: 1, adUnlocks: 1, songsCleared: 1 }), 'oaps'))).toEqual({ kind: 'hero', id: 'dragon' });
   });
 
   it('when one kind runs out it is the other; when both have, backdrop pieces; then nothing', () => {
-    const allHeroes = AD_HERO_BITS.reduce((s, id) => withAdHero(s, id), stats({ heroAds: 1 }));
-    expect(adOffer(stats({ heroAds: 1, adUnlocks: STANCE_UNLOCK_ORDER.length }))?.kind).toBe('hero');
+    const allSets = ENEMY_SET_ORDER.reduce((s, id) => withAdEnemySet(s, id), stats({ heroAds: 1 }));
+    const allHeroes = AD_HERO_BITS.reduce((s, id) => withAdHero(s, id), allSets);
+    expect(adOffer({ ...allSets, adUnlocks: STANCE_UNLOCK_ORDER.length })?.kind).toBe('hero');
     expect(adOffer({ ...allHeroes, adUnlocks: 1 })?.kind).toBe('stance');
     expect(adOffer({ ...allHeroes, adUnlocks: STANCE_UNLOCK_ORDER.length })).toEqual({ kind: 'backdrop', id: BACKDROP_UNLOCK_PATH[0] });
     expect(adOffer({ ...allHeroes, adUnlocks: 99, backdropAds: 99 })).toBeNull();

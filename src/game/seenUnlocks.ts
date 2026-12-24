@@ -2,12 +2,12 @@
  * Which unlocks the player has already tapped on, so new ones can wear a
  * number badge (on the Unlocks button and its tabs) until they're looked at.
  * Keys carry their kind ('hero:dragon', 'stance:sway', 'backdrop:moon'):
- * the three kinds' ids could otherwise clash.
+ * the kinds' ids could otherwise clash.
  */
 
-export type UnlockKind = 'hero' | 'stance' | 'backdrop';
-/** Everything that can wear a badge: the unlocks, and the sets of enemies (open to all, but new) */
-export type SeenKind = UnlockKind | 'enemies';
+export type UnlockKind = 'hero' | 'stance' | 'backdrop' | 'enemies';
+/** Everything that can wear a badge */
+export type SeenKind = UnlockKind;
 
 const STORAGE_KEY = 'neon_strike_seen_unlocks_v1';
 
