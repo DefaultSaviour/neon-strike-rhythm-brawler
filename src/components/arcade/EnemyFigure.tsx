@@ -2,20 +2,19 @@ import React, { useEffect, useRef } from 'react';
 import type { EnemyMotionStyle } from '../../game/enemyMotion';
 import { getActiveAnimations } from '../../game/animationLibrary';
 import { enemyPoseFor } from '../../game/customAnimation';
-import { type EnemySet, getEnemyStyle, withEnemySet } from '../../game/enemyStyles';
+import { enemyArtName, type EnemySet, getEnemyStyle, withEnemySet } from '../../game/enemyStyles';
 import type { EnemyTier, FrequencyBand } from '../../types/game';
 import { drawEnemyArt } from '../enemyArt';
+import { colourTasks, DRAWN_COLOR, heroStillLoading } from '../heroSprites';
 import { FOOT_ROOM } from './ui';
-import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
-
-/** Black, outlined faintly so it shows on the dark screen */
-const LOCKED_LOOK: React.CSSProperties = { filter: `brightness(0) drop-shadow(0 0 1px rgba(160,170,210,0.9)) drop-shadow(0 0 calc(var(--u) * 1.2) rgba(160,170,210,0.35))` };
+import { drawLater, inPieces, LOCKED_LOOK, sidesStandStill, useFigure } from './menuFigure';
 
 type BeatNow = () => { beat: number; since: number; period: number };
 
-/** One enemy, its feet at y = 68 (the caller has put the origin over them), with the thump on the floor when it `stomps` */
-function drawMenuEnemy(ctx: CanvasRenderingContext2D, stance: EnemyMotionStyle, band: FrequencyBand, tier: EnemyTier, beatPos: number, stomps: boolean) {
-  const look = getEnemyStyle(band, tier);
+/** One enemy, its feet at y = 68 (the caller has put the origin over them), with the thump on the floor when it `stomps`. `plain`: in the colour its pictures come in (it will be black anyway) */
+function drawMenuEnemy(ctx: CanvasRenderingContext2D, stance: EnemyMotionStyle, band: FrequencyBand, tier: EnemyTier, beatPos: number, stomps: boolean, plain = false) {
+  const style = getEnemyStyle(band, tier);
+  const look = plain ? { ...style, color: DRAWN_COLOR } : style;
   const pose = enemyPoseFor(stance, beatPos, band, tier, getActiveAnimations());
   ctx.save();
   // The thump on the floor as a foot lands
@@ -46,64 +45,46 @@ function drawMenuEnemy(ctx: CanvasRenderingContext2D, stance: EnemyMotionStyle, 
   ctx.restore();
 }
 
+/** An enemy's pieces and their colour, as drawMenuEnemy shows it */
+const coloursOf = (band: FrequencyBand, tier: EnemyTier, plain: boolean) => ({ who: enemyArtName(band, tier) ?? '', color: plain ? DRAWN_COLOR : getEnemyStyle(band, tier).color });
+
 /**
  * A canvas that draws enemies on the music's beat: `draw` gets the beat, with the origin over the middle of the floor, at the
  * same scale and place as a fighter (about 150 units tall, feet at y = 68, room under them for the stomp ring).
  */
-function useMenuCanvas(ref: React.RefObject<HTMLCanvasElement | null>, beatNow: BeatNow, smooth: boolean, draw: (ctx: CanvasRenderingContext2D, beatPos: number) => void) {
-  const beatRef = useRef(beatNow);
-  beatRef.current = beatNow;
-  const drawRef = useRef(draw);
-  drawRef.current = draw;
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    glowsWhenFast(ctx);
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const paint = () => {
-      const dpr = pixelRatio();
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (w <= 0 || h <= 0) return;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      // Where the music is, in beats (a steady pose when the player has asked for less motion)
-      const b = beatRef.current();
-      const s = (h * 0.85) / 150;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.translate(w / 2, h - (FOOT_ROOM + 68) * s);
-      ctx.scale(s, s);
-      drawRef.current(ctx, still ? 0.25 : b.beat + b.since / b.period);
-      ctx.restore();
-    };
-    // About 30 frames a second is plenty for a menu (60 for the one in focus, so it lands on the beat)
-    const frameMs = smooth ? 15 : 33;
-    let raf = 0;
-    let last = -Infinity;
-    const loop = (t: number) => {
-      if (t - last >= frameMs) {
-        last = t;
-        paint();
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    if (still) paint();
-    else raf = requestAnimationFrame(loop);
-    // (with less motion nothing else would draw it once its pictures have loaded)
-    const later = still ? window.setInterval(paint, 500) : 0;
-    const resized = new ResizeObserver(() => paint());
-    resized.observe(canvas);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearInterval(later);
-      resized.disconnect();
-    };
-  }, [ref, smooth]);
+function useMenuCanvas(
+  ref: React.RefObject<HTMLCanvasElement | null>,
+  beatNow: BeatNow,
+  inFocus: boolean,
+  locked: boolean,
+  enemies: () => { who: string; color: string }[],
+  draw: (ctx: CanvasRenderingContext2D, beatPos: number) => void,
+  what: string
+) {
+  // A steady pose when the player has asked for less motion
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const moving = !still && (inFocus || !sidesStandStill());
+  useFigure(
+    ref,
+    {
+      moving,
+      smooth: inFocus,
+      locked,
+      loading: () => enemies().some((e) => heroStillLoading(e.who)),
+      pieces: () => colourTasks(enemies()),
+      draw: (ctx, w, h) => {
+        const b = beatNow();
+        const s = (h * 0.85) / 150;
+        ctx.save();
+        ctx.translate(w / 2, h - (FOOT_ROOM + 68) * s);
+        ctx.scale(s, s);
+        // Where the music is, in beats
+        draw(ctx, moving ? b.beat + b.since / b.period : 0.25);
+        ctx.restore();
+      },
+    },
+    [what, moving, inFocus, locked]
+  );
 }
 
 /**
@@ -124,9 +105,10 @@ export const EnemyFigure: React.FC<{
   style?: React.CSSProperties;
 }> = ({ stance, band, tier, beatNow, locked = false, stomps = false, className = '', style }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  useMenuCanvas(ref, beatNow, stomps, (ctx, beatPos) => drawMenuEnemy(ctx, stance, band, tier, beatPos, stomps && !locked));
+  const plain = locked && sidesStandStill();
+  useMenuCanvas(ref, beatNow, stomps, locked, () => [coloursOf(band, tier, plain)], (ctx, beatPos) => drawMenuEnemy(ctx, stance, band, tier, beatPos, stomps && !locked, plain), `${stance}:${band}:${tier}`);
   // Locked: black, outlined faintly so it shows on the dark screen (as HeroFigure)
-  const shown = locked ? { ...style, ...LOCKED_LOOK } : style;
+  const shown = locked && !plain ? { ...style, ...LOCKED_LOOK } : style;
   return <canvas ref={ref} className={`block ${className}`} style={shown} aria-hidden="true" />;
 };
 
@@ -142,19 +124,43 @@ const LINEUP: Array<{ band: FrequencyBand; x: number; y: number; size: number }>
 /** Three enemies of a set, one for each sound, dancing in your stance; every eight beats the next three take over. Locked: black, as EnemyFigure. */
 export const EnemyLineup: React.FC<{ set: EnemySet; stance: EnemyMotionStyle; beatNow: BeatNow; inFocus: boolean; locked?: boolean; className?: string }> = ({ set, stance, beatNow, inFocus, locked = false, className = '' }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  useMenuCanvas(ref, beatNow, inFocus, (ctx, beatPos) =>
-    withEnemySet(set, () => {
-      const tier = ((Math.floor(beatPos / LINEUP_BEATS) % 3) + 1) as EnemyTier;
-      LINEUP.forEach(({ band, x, y, size }, i) => {
-        ctx.save();
-        // (smaller from the feet)
-        ctx.translate(x, y + 68);
-        ctx.scale(size, size);
-        ctx.translate(0, -68);
-        drawMenuEnemy(ctx, stance, band, tier, beatPos + (i % 2), inFocus && !locked);
-        ctx.restore();
-      });
-    })
+  const plain = locked && sidesStandStill();
+  const three = (tier: EnemyTier) => {
+    let those: { who: string; color: string }[] = [];
+    withEnemySet(set, () => (those = LINEUP.map(({ band }) => coloursOf(band, tier, plain))));
+    return those;
+  };
+  // A slow device: the next three only step up once their colours are made, slowly, while the first three dance
+  const ready = useRef(1);
+  useEffect(() => {
+    if (!sidesStandStill() || !inFocus) return;
+    const stops = ([2, 3] as EnemyTier[]).map((tier) => {
+      const make = inPieces(colourTasks(three(tier)), () => (ready.current = Math.max(ready.current, tier)));
+      return drawLater(() => (three(tier).some((e) => heroStillLoading(e.who)) ? 'waiting' : make()));
+    });
+    return () => stops.forEach((stop) => stop());
+  }, [set, inFocus, plain]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMenuCanvas(
+    ref,
+    beatNow,
+    inFocus,
+    locked,
+    () => three(1),
+    (ctx, beatPos) =>
+      withEnemySet(set, () => {
+        const turn = ((Math.floor(beatPos / LINEUP_BEATS) % 3) + 1) as EnemyTier;
+        const tier = sidesStandStill() && turn > ready.current ? 1 : turn;
+        LINEUP.forEach(({ band, x, y, size }, i) => {
+          ctx.save();
+          // (smaller from the feet)
+          ctx.translate(x, y + 68);
+          ctx.scale(size, size);
+          ctx.translate(0, -68);
+          drawMenuEnemy(ctx, stance, band, tier, beatPos + (i % 2), inFocus && !locked, plain);
+          ctx.restore();
+        });
+      }),
+    `${set}:${stance}`
   );
-  return <canvas ref={ref} className={`block ${className}`} style={locked ? LOCKED_LOOK : undefined} aria-hidden="true" />;
+  return <canvas ref={ref} className={`block ${className}`} style={locked && !plain ? LOCKED_LOOK : undefined} aria-hidden="true" />;
 };

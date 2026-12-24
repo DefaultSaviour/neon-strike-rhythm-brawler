@@ -25,7 +25,7 @@ import { letGoOf, makePicture, recolourCyan, recoloured } from './propSprites';
 type Ctx = CanvasRenderingContext2D;
 
 /** The colour Gemini drew them in (the first combo tier's), which needs no recolouring */
-const DRAWN_COLOR = '#00f3ff';
+export const DRAWN_COLOR = '#00f3ff';
 /** A fighter's spine in world units: parts are scaled so the drawn torso is this long */
 const SPINE = 31;
 

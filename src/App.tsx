@@ -603,7 +603,7 @@ export default function App() {
           <span className="on-mouse">↔ MAKE THE WINDOW WIDER</span>
         </div>
         <div className="game-box">
-          <NeonCanvas engine={engine} scanlines={audioSettings.scanlines} covered={fightCovered} />
+          <NeonCanvas engine={engine} scanlines={audioSettings.scanlines} covered={fightCovered} rest={fanfare !== null} />
 
           {/* In-Game HUD overlay */}
           {gameStatus === 'PLAYING' && (
@@ -750,7 +750,8 @@ export default function App() {
         </div>
       )}
 
-      {(gameStatus === 'GAME_OVER' || gameStatus === 'CLEARED') && !adBreak && (
+      {/* (not behind the popup, which covers all of it: its fighter ran along the bar there unseen) */}
+      {(gameStatus === 'GAME_OVER' || gameStatus === 'CLEARED') && !adBreak && !fanfare && (
         <GameOverModal
           cleared={clearedOutcome}
           deathReport={deathReport}
@@ -779,7 +780,7 @@ export default function App() {
           suggestedLatencyOffsetMs={engine.getSuggestedLatencyOffsetMs()}
           onApplyLatencyOffset={(offsetMs) => handleUpdateSettings({ latencyOffsetMs: offsetMs })}
           adOffer={
-            endOffer && !fanfare && !engine.practice
+            endOffer && !engine.practice
               ? { name: describeUnlock(endOffer).name, busy: adBusy, done: offerTaken !== null, notice: menuNotice, onWatch: () => takeOffer(endOffer) }
               : undefined
           }

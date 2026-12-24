@@ -1,12 +1,14 @@
 import { arcadeUnit } from '../useMedia';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { HeroId, HEROES } from '../../game/heroes';
-import { fighterTier } from '../../game/fighterTier';
+import { FIGHTER_TIERS, fighterTier } from '../../game/fighterTier';
 import { drawFighter } from '../fighterArt';
 import { getOrientedPose, lerpPose } from '../../game/animations';
 import { audioEngine } from '../../audio/audioEngine';
 import { dialStep, SLASH_ANGLE, STRIPE_ANGLES, stripeLayout, StripeStyle, THROB, throbAfter, waveLevel } from './musicLines';
 import { glowsWhenFast, pixelRatio } from '../graphicsLevel';
+import { colourTasks, heroStillLoading } from '../heroSprites';
+import { drawLater, inPieces, LOCKED_LOOK, sidesStandStill, useFigure } from './menuFigure';
 
 /**
  * Shared pieces of the arcade menus (see arcade.css): the full-screen frame
@@ -294,81 +296,66 @@ export const HeroFigure: React.FC<{
   style?: React.CSSProperties;
 }> = ({ id, animate = false, locked = false, beatNow, comboAt, className = '', style }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const beatRef = useRef(beatNow);
-  beatRef.current = beatNow;
-  const comboRef = useRef(comboAt);
-  comboRef.current = comboAt;
+  const hero = HEROES.find((h) => h.id === id) ?? HEROES[0];
+  const facing = useRef<1 | -1>(1);
+  const slow = sidesStandStill();
+  const lively = animate || !!beatNow;
+  // A slow device: he only levels up once that tier's colours are made, slowly, while he fights
+  const ready = useRef(0);
+  const levelsUp = slow && !!beatNow && !locked;
   useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    glowsWhenFast(ctx);
-    const hero = HEROES.find((h) => h.id === id) ?? HEROES[0];
-    let facing: 1 | -1 = 1;
-    const draw = (now: number) => {
-      const dpr = pixelRatio();
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (w <= 0 || h <= 0) return;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      // A fighter is about 150 units from crest to feet, feet at y = 68: fit that to the height, feet near the
-      // bottom, with room under them for the glow ring
-      const s = (h * 0.85) / 150;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.translate(w / 2, h - (FOOT_ROOM + 68) * s);
-      ctx.scale(s, s);
-      let pose = hero.idlePose;
-      let combo = 0;
-      const beat = beatRef.current?.();
-      if (beat && hero.moves.length > 0) {
-        const lane = beat.beat % 2 === 0 ? 'right' : 'left';
-        const move = hero.moves[beat.beat % hero.moves.length];
-        const t = strikeBlend(beat.since);
-        if (t > 0) facing = lane === 'left' ? -1 : 1;
-        const stance = facing === 1 ? hero.idlePose : getOrientedPose(hero.idlePose, 'left');
-        pose = lerpPose(stance, getOrientedPose(move.pose, lane), t);
-        // Climbs a tier every few bars, like a combo building up
-        combo = comboRef.current ? comboRef.current(beat.beat) : beat.beat * 2;
-      } else if (facing === -1) {
-        pose = getOrientedPose(hero.idlePose, 'left');
-      }
-      drawFighter(ctx, pose, {
-        tier: fighterTier(combo),
-        facing,
-        time: animate || beatRef.current ? now / 1000 : 0.4,
-        hero: id,
-        random: animate || beatRef.current ? Math.random : () => 0.5,
-      });
-      ctx.restore();
-    };
-    // Animated: about 30 frames a second is plenty for a menu (60 when fighting to a beat)
-    const frameMs = beatNow ? 15 : 33;
-    let raf = 0;
-    let last = -Infinity;
-    const loop = (t: number) => {
-      if (t - last >= frameMs) {
-        last = t;
-        draw(t);
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    if (animate || beatNow) raf = requestAnimationFrame(loop);
-    else draw(0);
-    const resized = new ResizeObserver(() => draw(performance.now()));
-    resized.observe(canvas);
-    return () => {
-      cancelAnimationFrame(raf);
-      resized.disconnect();
-    };
-    // beatNow is read through a ref; only whether there is one changes the loop
-  }, [id, animate, locked, !!beatNow]);
-  // Locked: black, outlined faintly so it shows on the dark screen (a CSS filter: canvas filters don't work in Safari)
-  const look = locked ? { ...style, filter: `brightness(0) drop-shadow(0 0 1px rgba(160,170,210,0.9)) drop-shadow(0 0 calc(var(--u) * 1.2) rgba(160,170,210,0.35))` } : style;
+    ready.current = 0;
+    if (!levelsUp) return;
+    const stops = FIGHTER_TIERS.slice(1).map(({ color }, i) => drawLater(inPieces(colourTasks([{ who: id, color }]), () => (ready.current = i + 1))));
+    return () => stops.forEach((stop) => stop());
+  }, [id, levelsUp]);
+  useFigure(
+    ref,
+    {
+      moving: slow ? !!beatNow : lively,
+      smooth: !!beatNow,
+      locked,
+      loading: () => heroStillLoading(id),
+      pieces: () => colourTasks([{ who: id, color: FIGHTER_TIERS[0].color }]),
+      draw: (ctx, w, h, now) => {
+        // A fighter is about 150 units from crest to feet, feet at y = 68: fit that to the height, feet near the
+        // bottom, with room under them for the glow ring
+        const s = (h * 0.85) / 150;
+        ctx.save();
+        ctx.translate(w / 2, h - (FOOT_ROOM + 68) * s);
+        ctx.scale(s, s);
+        let pose = hero.idlePose;
+        let combo = 0;
+        const beat = beatNow?.();
+        if (beat && hero.moves.length > 0) {
+          const lane = beat.beat % 2 === 0 ? 'right' : 'left';
+          const move = hero.moves[beat.beat % hero.moves.length];
+          const t = strikeBlend(beat.since);
+          if (t > 0) facing.current = lane === 'left' ? -1 : 1;
+          const stance = facing.current === 1 ? hero.idlePose : getOrientedPose(hero.idlePose, 'left');
+          pose = lerpPose(stance, getOrientedPose(move.pose, lane), t);
+          // Climbs a tier every few bars, like a combo building up
+          combo = comboAt ? comboAt(beat.beat) : beat.beat * 2;
+        } else if (facing.current === -1) {
+          pose = getOrientedPose(hero.idlePose, 'left');
+        }
+        const tier = fighterTier(combo);
+        drawFighter(ctx, pose, {
+          tier: slow ? FIGHTER_TIERS[Math.min(ready.current, FIGHTER_TIERS.indexOf(tier))] : tier,
+          facing: facing.current,
+          time: lively ? now / 1000 : 0.4,
+          hero: id,
+          random: lively ? Math.random : () => 0.5,
+        });
+        ctx.restore();
+      },
+    },
+    // (only whether there is a beat matters here, not which function gives it)
+    [id, animate, locked, !!beatNow]
+  );
+  // Locked: black, outlined faintly so it shows on the dark screen (a CSS filter: canvas filters don't work in Safari).
+  // On a slow device that is drawn, and there is no glow round him: a filter over something that moves is made in every frame.
+  const look = slow ? { ...style, filter: undefined } : locked ? { ...style, ...LOCKED_LOOK } : style;
   return <canvas ref={ref} className={`block ${className}`} style={look} aria-hidden="true" />;
 };
 
