@@ -41,7 +41,7 @@ import {
 } from './platform/crazyGames';
 import { markFirstSongDone, needsFirstSong } from './game/firstSong';
 import { bossName } from './game/boss';
-import { midgameAdDue } from './game/adPacing';
+import { adOfferDue, midgameAdDue, type PlayedSoFar } from './game/adPacing';
 import { ENEMY_MOTION_STYLES, EnemyMotionStyle } from './game/enemyMotion';
 import { HeroId } from './game/heroes';
 import { adOffer, backdropLayerOf, describeUnlock, RunUnlock } from './game/runUnlocks';
@@ -87,6 +87,8 @@ export default function App() {
   const [fanfare, setFanfare] = useState<{ unlocks: RunUnlock[]; offer: RunUnlock | null } | null>(null);
   /** The ad offer taken after this song (unlocked and equipped) */
   const [offerTaken, setOfferTaken] = useState<RunUnlock | null>(null);
+  /** The small ad offer on the results screen, on the few songs that bring one (see adOfferDue) */
+  const [resultsOffer, setResultsOffer] = useState<RunUnlock | null>(null);
   /** A new player's first song, until their first hit: the HUD says to tap, on a phone too */
   const [teachTap, setTeachTap] = useState(false);
   /** A song is being loaded (decoded and charted) before it starts */
@@ -284,6 +286,10 @@ export default function App() {
   // (see adPacing). The results screen waits behind the ad. Unlocking a hero makes the
   // CrazyGames site celebrate, after any ad.
   const playSecondsAtLastAd = useRef(engine.adClockSeconds);
+  /** For the ad offers after a song: how many songs have ended, the last offer, and the last midgame ad (see adOfferDue) */
+  const songsEnded = useRef(0);
+  const lastOffer = useRef<PlayedSoFar | null>(null);
+  const midgameAdAt = useRef<number | null>(null);
   /** The best single-song score already sent to the leaderboard (or saved before this visit) */
   const bestSongAtStart = useRef(bestSongScore(engine.getAllHighScores()));
   useEffect(() => {
@@ -300,10 +306,18 @@ export default function App() {
       if (unlockedHero) happytime();
       // A new record gets a jingle, unless the unlock popup is about to play its own
       if (engine.lastScore?.newBest && engine.runUnlocks.length === 0) audioEngine.playUnlockFanfare();
-      if (engine.runUnlocks.length > 0) setFanfare({ unlocks: engine.runUnlocks, offer: adsOnRef.current ? adOffer(engine.lifetimeStats) : null });
+      const offer = offerNow();
+      if (offer) lastOffer.current = { seconds: engine.adClockSeconds, songs: songsEnded.current };
+      // (one place only: whoever said no in the popup is not asked again on the screen behind it)
+      if (engine.runUnlocks.length > 0) setFanfare({ unlocks: engine.runUnlocks, offer });
+      else setResultsOffer(offer);
     };
+    songsEnded.current++;
+    // Now and then, not after every unlock (practice never asks)
+    const offerNow = () =>
+      adsOnRef.current && !engine.practice && adOfferDue({ seconds: engine.adClockSeconds, songs: songsEnded.current }, lastOffer.current, midgameAdAt.current) ? adOffer(engine.lifetimeStats) : null;
     // (an offer of new enemies: their pictures, before the popup shows them)
-    const offered = adsOnRef.current ? adOffer(engine.lifetimeStats) : null;
+    const offered = offerNow();
     for (const u of [...engine.runUnlocks, offered]) if (u?.kind === 'enemies') preloadEnemySet(u.id as EnemySet, engine.hero.id);
     // Practice play counts toward the next ad too (adClockSeconds)
     if (!midgameAdDue(engine.adClockSeconds, playSecondsAtLastAd.current, AD_TEST ? 0 : undefined)) {
@@ -317,7 +331,7 @@ export default function App() {
       () => void ctx.resume()
     ).then((watched) => {
       // No ad played (none available, too soon for CrazyGames, ad blocker): try again after the next song
-      if (watched) playSecondsAtLastAd.current = engine.adClockSeconds;
+      if (watched) playSecondsAtLastAd.current = midgameAdAt.current = engine.adClockSeconds;
       setAdBreak(false);
       celebrate();
     });
@@ -327,6 +341,7 @@ export default function App() {
   useEffect(() => {
     if (gameStatus !== 'PLAYING') return;
     setFanfare(null);
+    setResultsOffer(null);
     setOfferTaken(null);
   }, [gameStatus]);
 
@@ -487,7 +502,7 @@ export default function App() {
   /** Rewarded ads can play here (the end-of-song popup reads it when it opens) */
   const adsOnRef = useRef(adAvailable);
   adsOnRef.current = adAvailable;
-  /** The small offer on the results screen: what an ad would unlock now (or what it just did) */
+  /** The offer on the menus: what an ad would unlock now (or what it just did) */
   const endOffer = offerTaken ?? (adAvailable ? adOffer(engine.lifetimeStats) : null);
   const unseen = engine.unseenUnlocks();
   const unlockTabs = (
@@ -780,8 +795,8 @@ export default function App() {
           suggestedLatencyOffsetMs={engine.getSuggestedLatencyOffsetMs()}
           onApplyLatencyOffset={(offsetMs) => handleUpdateSettings({ latencyOffsetMs: offsetMs })}
           adOffer={
-            endOffer && !engine.practice
-              ? { name: describeUnlock(endOffer).name, busy: adBusy, done: offerTaken !== null, notice: menuNotice, onWatch: () => takeOffer(endOffer) }
+            resultsOffer && (adAvailable || offerTaken)
+              ? { name: describeUnlock(resultsOffer).name, busy: adBusy, done: offerTaken !== null, notice: menuNotice, onWatch: () => takeOffer(resultsOffer) }
               : undefined
           }
         />

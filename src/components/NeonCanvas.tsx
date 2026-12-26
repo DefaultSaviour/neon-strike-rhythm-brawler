@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { GameEngine } from '../game/gameEngine';
 import { Point2D } from '../types/game';
-import { enemySetArt, enemySetInUse, getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
+import { enemyArtName, enemySetArt, enemySetInUse, getEnemyStyle, resolveBandTier } from '../game/enemyStyles';
 import { audioEngine } from '../audio/audioEngine';
 import { beatPosition, beatPulse } from '../audio/beatGrid';
 import { BOSS_LOOKS, BOSS_SCALE, bossFigures, bossName, BossLook, fistPath, LOB_START_LIFT, shadowFistShown, WINDUP_BEATS } from '../game/boss';
@@ -21,7 +21,7 @@ import { applyHeroBuild, drawFighter, drawFlyingArmOverHit, drawMeatHooks, drawS
 import { FIGHTER_TIERS, fighterTier, FighterTier } from '../game/fighterTier';
 import { bodyFill, drawNeonBody, neonHead, neonLimb, neonShape } from './neonBody';
 import { drawEnemyStep, newEnemyFrame } from './enemyFrames';
-import { flatFist, flatFloorShadow, flatSlash, flatParticles, flatShard, flatSmoke, flatStage, flatStrikeZones, flatTimingRing, latestPicture } from './flatScene';
+import { flatFist, flatFloorShadow, paintFloorShadow, shadowStops, flatSlash, flatParticles, flatShard, flatSmoke, flatStage, flatStrikeZones, flatTimingRing, latestPicture } from './flatScene';
 import { flatBoltTrail, flatLobTarget, flatPortal, flatReturning, flatRoar, flatWindup, flatWisp } from './flatBoss';
 import { drawPicture, setPictureDensity, setPictureZoom } from './pictures';
 import { scenePreparer, type Task } from './prepareScene';
@@ -558,24 +558,23 @@ function drawTimingRings(ctx: CanvasRenderingContext2D, engine: GameEngine) {
 function drawFloorShadowsAndReflections(ctx: CanvasRenderingContext2D, engine: GameEngine, halfW: number) {
   ctx.save();
 
-  const shadow = (x: number, color: string, w: number) => {
-    if (graphicsLevel() > 0) return flatFloorShadow(ctx, x, color, w);
-    const g = ctx.createRadialGradient(x, FLOOR_Y + 2, 1, x, FLOOR_Y + 2, w);
-    g.addColorStop(0, colorWithAlpha(color, 0.5));
-    g.addColorStop(0.6, 'rgba(0, 0, 0, 0.3)');
-    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(x, FLOOR_Y + 2, w, w * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
+  const shadow = (x: number, color: string, w: number, strength = 1) => {
+    if (graphicsLevel() > 0) return flatFloorShadow(ctx, x, color, w, strength);
+    ctx.save();
+    ctx.globalAlpha *= strength;
+    ctx.translate(x, FLOOR_Y + 2);
+    paintFloorShadow(ctx, w, 0.22, shadowStops(color));
+    ctx.restore();
   };
 
   shadow(engine.playerOffsetX, '#00f3ff', 34);
 
+  const next = [nextEnemyInLane(engine, 'left'), nextEnemyInLane(engine, 'right')];
   for (const enemy of engine.enemies) {
     if (enemy.defeated || Math.abs(enemy.x) > halfW + 60) continue;
     if (Math.abs(enemy.x) < engine.pitRadius) continue; // no shadow over the empty pit
-    shadow(enemy.x, enemy.color, 30);
+    const seen = enemyStrength(engine, enemy, next.includes(enemy));
+    if (seen > 0) shadow(enemy.x, enemy.color, 30, seen);
   }
 
   ctx.restore();
@@ -934,6 +933,20 @@ interface EnemyDrawOptions {
   grow?: number;
 }
 
+/**
+ * How clearly an enemy (and his shadow) shows, 0 to 1. The next one due in his lane shows in full, the queue behind him is
+ * dimmed. A boss's fists wait on the track from the start of the song, unseen until they are thrown: their shadows used to
+ * lie there all song, under nobody. And nobody's shadow comes before his pictures have.
+ */
+function enemyStrength(engine: GameEngine, enemy: Enemy, isNext: boolean): number {
+  if (enemy.bossAttack) return enemy.spawnTime > engine.songTime ? 0 : isNext ? 1 : 0.6;
+  const { band, tier } = resolveBandTier(enemy);
+  if (heroStillLoading(enemyArtName(band, tier))) return 0;
+  // Enemies walk in from beyond the screen's edge; only on very wide screens can one already be
+  // in view as the song starts, and those fade in over its first half second
+  return (isNext ? 1 : 0.42) * Math.min(1, Math.max(0, engine.songTime / 0.5));
+}
+
 // FULL-SIZED CYBER ENEMIES: 3 Frequency Bands (Sub, Bass, High) x 3 Tiers (Low, Mid, High Hz)
 /** `fists`: draw only the boss's fists (a later layer), or only everything else. */
 function drawFullSizedEnemies(ctx: CanvasRenderingContext2D, engine: GameEngine, halfW: number, fists: boolean) {
@@ -960,23 +973,12 @@ function drawFullSizedEnemies(ctx: CanvasRenderingContext2D, engine: GameEngine,
       continue;
     }
     if (Math.abs(enemy.x) > halfW + 120) continue;
-    const isNext = enemy === nextLeft || enemy === nextRight;
-    // Enemies walk in from beyond the screen's edge; only on very wide screens can one already be
-    // in view as the song starts, and those fade in over its first half second
-    const fadeIn = Math.min(1, Math.max(0, engine.songTime / 0.5));
+    const strength = enemyStrength(engine, enemy, enemy === nextLeft || enemy === nextRight);
+    if (strength <= 0) continue;
     ctx.save();
-    if (enemy.bossAttack) {
-      // Fists only show once thrown
-      if (enemy.spawnTime > engine.songTime) {
-        ctx.restore();
-        continue;
-      }
-      ctx.globalAlpha = isNext ? 1 : 0.6;
-      drawBossFist(ctx, enemy, engine, false);
-    } else {
-      ctx.globalAlpha = (isNext ? 1 : 0.42) * fadeIn;
-      drawEnemyFigure(ctx, enemy, engine, {});
-    }
+    ctx.globalAlpha = strength;
+    if (enemy.bossAttack) drawBossFist(ctx, enemy, engine, false);
+    else drawEnemyFigure(ctx, enemy, engine, {});
     ctx.restore();
   }
 }
@@ -1019,13 +1021,8 @@ function drawBoss(ctx: CanvasRenderingContext2D, engine: GameEngine) {
     else {
     ctx.save();
     // A glow on the floor under it (fades as it lifts off)
-    const glow = ctx.createRadialGradient(fig.x, FLOOR_Y + 2, 2, fig.x, FLOOR_Y + 2, 70);
-    glow.addColorStop(0, colorWithAlpha(look.color, (twins ? 0.7 : 0.45) * fig.fade * (1 - Math.min(1, fig.lift / 200))));
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.ellipse(fig.x, FLOOR_Y + 2, 70, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(fig.x, FLOOR_Y + 2);
+    paintFloorShadow(ctx, 70, 0.2, [[0, colorWithAlpha(look.color, (twins ? 0.7 : 0.45) * fig.fade * (1 - Math.min(1, fig.lift / 200)))], [1, 'rgba(0,0,0,0)']]);
     ctx.restore();
     }
 
