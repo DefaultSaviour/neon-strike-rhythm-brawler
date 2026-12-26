@@ -160,21 +160,35 @@ export function flatTimingRing(ctx: Ctx, lane: 'left' | 'right', x: number, y: n
   ctx.restore();
 }
 
-/** The pool of coloured shadow under someone */
+/**
+ * The pool of coloured shadow under someone, round the origin. The fade itself is squashed flat: a round one behind a flat
+ * oval was cut off along its top and bottom, and looked like a box under their feet.
+ */
+export function paintFloorShadow(g: Ctx, w: number, flat: number, stops: [number, string][]) {
+  g.save();
+  g.scale(1, flat);
+  const fade = g.createRadialGradient(0, 0, 1, 0, 0, w);
+  for (const [at, color] of stops) fade.addColorStop(at, color);
+  g.fillStyle = fade;
+  g.beginPath();
+  g.arc(0, 0, w, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** Someone's shadow: their colour in the middle, dark round it */
+export const shadowStops = (color: string): [number, string][] => [
+  [0, rgba(color, 0.5)],
+  [0.6, 'rgba(0, 0, 0, 0.3)'],
+  [1, 'rgba(0, 0, 0, 0)'],
+];
+
+/** The same from a ready-made picture */
 export function flatFloorShadow(ctx: Ctx, x: number, color: string, w: number, strength = 1) {
   ctx.save();
   ctx.globalAlpha *= strength;
   ctx.translate(x, FLOOR_Y + 2);
-  drawPicture(ctx, `shadow,${color},${w}`, { x: -w, y: -w * 0.24, w: w * 2, h: w * 0.48 }, (g) => {
-    const fade = g.createRadialGradient(0, 0, 1, 0, 0, w);
-    fade.addColorStop(0, rgba(color, 0.5));
-    fade.addColorStop(0.6, 'rgba(0, 0, 0, 0.3)');
-    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.fillStyle = fade;
-    g.beginPath();
-    g.ellipse(0, 0, w, w * 0.22, 0, 0, Math.PI * 2);
-    g.fill();
-  });
+  drawPicture(ctx, `shadow,${color},${w}`, { x: -w, y: -w * 0.24, w: w * 2, h: w * 0.48 }, (g) => paintFloorShadow(g, w, 0.22, shadowStops(color)));
   ctx.restore();
 }
 
