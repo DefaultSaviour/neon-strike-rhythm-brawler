@@ -581,6 +581,12 @@ export class GameEngine {
     // Lock visuals to the music: exact tempo + where the beats fall.
     const grid = gridForNotes(track.notes, track.bpm, 0.01);
     this.beatGrid = grid.strength > 0.15 ? grid : { bpm: track.bpm, offset: 0, strength: 0 };
+    // Better: every beat of the song, because its tempo drifts
+    const beats = track.beats;
+    if (beats && beats.length > 16) {
+      const bpm = (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0]);
+      this.beatGrid = { bpm, offset: beats[0], strength: 1, beats };
+    }
 
     this.approachDuration = approachSecFor(this.beatGrid.bpm); // Exactly 4 musical beats (1 bar) approach
 

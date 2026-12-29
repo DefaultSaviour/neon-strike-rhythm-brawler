@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extraNoteFilter } from './audioEngine';
-import { beatPulse, fitBeatGrid, gridForNotes, onEighthNote } from './beatGrid';
+import { beatPosition, beatPulse, fitBeatGrid, gridForNotes, onEighthNote } from './beatGrid';
 
 const beatsAt = (bpm: number, offset: number, count: number) =>
   Array.from({ length: count }, (_, i) => offset + (i * 60) / bpm);
@@ -90,5 +90,21 @@ describe('extraNoteFilter (fair charts for slow songs)', () => {
   it('a song with no clear grid is left alone rather than guessed at', () => {
     const keep = extraNoteFilter({ bpm: 100, offset: 0, strength: 0.1 });
     expect([0.15, 0.42].every(keep)).toBe(true);
+  });
+});
+
+describe('a grid with every beat in it', () => {
+  // Speeds up: beats 0.5 s apart, then 0.4 s apart
+  const grid = { bpm: 133, offset: 1, beats: [1, 1.5, 2, 2.4, 2.8] };
+
+  it('follows a song whose tempo changes', () => {
+    grid.beats.forEach((t, i) => expect(beatPosition(t, grid)).toBeCloseTo(i, 9));
+    expect(beatPosition(1.75, grid)).toBeCloseTo(1.5, 9);
+    expect(beatPosition(2.2, grid)).toBeCloseTo(2.5, 9);
+  });
+
+  it('keeps counting before the first beat and after the last', () => {
+    expect(beatPosition(1 - 60 / 133, grid)).toBeCloseTo(-1, 9);
+    expect(beatPosition(2.8 + 60 / 133, grid)).toBeCloseTo(5, 9);
   });
 });

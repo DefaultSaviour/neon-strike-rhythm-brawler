@@ -3,7 +3,7 @@
 const DB_NAME = 'neon_strike_audio_db_v2';
 const STORE_NAME = 'custom_tracks';
 const DB_VERSION = 1;
-export const CURRENT_ANALYSIS_VERSION = 6;
+export const CURRENT_ANALYSIS_VERSION = 7;
 
 interface StoredTrackData {
   id: string;
@@ -14,6 +14,7 @@ interface StoredTrackData {
   duration: number;
   description: string;
   notes: BeatNote[];
+  beats?: number[];
   audioArrayBuffer: ArrayBuffer;
   createdAt: number;
   analysisVersion?: number;
@@ -51,6 +52,7 @@ class AudioStorage {
       duration: track.duration,
       description: track.description,
       notes: track.notes,
+      beats: track.beats,
       audioArrayBuffer: arrayBuffer,
       createdAt: Date.now(),
       analysisVersion: CURRENT_ANALYSIS_VERSION,
@@ -69,7 +71,7 @@ class AudioStorage {
   // Automatically upgrades beat charts if a newer bassline analysis version exists
   public async loadAllCustomTracks(
     audioCtx: AudioContext,
-    reanalyzeBuffer?: (audioBuffer: AudioBuffer) => { bpm: number; notes: BeatNote[]; description: string }
+    reanalyzeBuffer?: (audioBuffer: AudioBuffer) => { bpm: number; notes: BeatNote[]; beats?: number[]; description: string }
   ): Promise<Track[]> {
     try {
       const db = await this.getDB();
@@ -92,12 +94,14 @@ class AudioStorage {
 
           let bpm = item.bpm;
           let notes = item.notes;
+          let beats = item.beats;
           let description = item.description;
 
           if (reanalyzeBuffer && item.analysisVersion !== CURRENT_ANALYSIS_VERSION) {
             const upgraded = reanalyzeBuffer(audioBuffer);
             bpm = upgraded.bpm;
             notes = upgraded.notes;
+            beats = upgraded.beats;
             description = upgraded.description;
 
             const updatedTrack: Track = {
@@ -109,6 +113,7 @@ class AudioStorage {
               duration: item.duration,
               description,
               notes,
+              beats,
               isCustom: true,
               audioBuffer,
             };
@@ -124,6 +129,7 @@ class AudioStorage {
             duration: item.duration,
             description,
             notes,
+            beats,
             isCustom: true,
             audioBuffer,
           });
