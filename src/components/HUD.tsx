@@ -3,7 +3,7 @@ import { GameScoreState, Track, Lane } from '../types/game';
 import { audioEngine } from '../audio/audioEngine';
 import { formatSongTime } from '../game/runProgress';
 import { Pause, RotateCcw, Music } from 'lucide-react';
-import { FitText } from './arcade/ui';
+import { FitText, HardTag } from './arcade/ui';
 import { fighterTier } from '../game/fighterTier';
 import { graphicsLevel } from './graphicsLevel';
 import { ONE_LINE_HUD, SHORT_FIGHT_SCREEN, useMedia } from './useMedia';
@@ -33,6 +33,8 @@ interface HUDProps {
   onToggleOneButtonMode?: () => void;
   /** A practice run: shows a PRACTICE tag by the song name */
   practice?: boolean;
+  /** Hard mode: shield enemies among the others */
+  hard?: boolean;
   /** A new player has not landed a hit yet: say to tap, also where there are no hints under the fight */
   teachTap?: boolean;
   onStrike: (lane: Lane, eventTimeStamp?: number) => void;
@@ -67,6 +69,7 @@ export const HUD: React.FC<HUDProps> = ({
   oneButtonMode = false,
   onToggleOneButtonMode,
   practice = false,
+  hard = false,
   teachTap = false,
   onStrike,
   onOneButtonStrike,
@@ -144,7 +147,12 @@ export const HUD: React.FC<HUDProps> = ({
       <FitText className="arc-display" style={{ fontSize: 'inherit' }}>{track?.title || 'Song'}</FitText>
     </button>
   );
-  const practiceTag = practice && <span className="arc-tag shrink-0">PRACTICE</span>;
+  const practiceTag = (
+    <>
+      {hard && <HardTag />}
+      {practice && <span className="arc-tag shrink-0">PRACTICE</span>}
+    </>
+  );
   const buttons = (
     <>
       {onToggleOneButtonMode && (

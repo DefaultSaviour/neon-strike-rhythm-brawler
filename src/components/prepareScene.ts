@@ -7,6 +7,7 @@ import { enemyPeriod, enemyPoseFor } from '../game/customAnimation';
 import { type DebrisPiece, LIMP_TIME, looseColours, shatterEnemy } from '../game/debrisPhysics';
 import { ENEMY_STYLES, enemyArtName, enemySetColours, enemySetInUse, FALLS_WHOLE } from '../game/enemyStyles';
 import { FIGHTER_TIERS, fighterTier } from '../game/fighterTier';
+import { SHIELD_COLOR } from '../game/toughEnemies';
 import type { EnemyTier, FrequencyBand } from '../types/game';
 import { enemyStepCount, forgetEnemySteps, prepareEnemyStep } from './enemyFrames';
 import { drawFighter } from './fighterArt';
@@ -42,7 +43,7 @@ export function sceneTasks(engine: GameEngine, pixels: number, drawWreckage: (ct
   const set = enemySetInUse();
 
   tasks.push(...colourTasks([...enemySetColours(set).flatMap((e) => [e, { ...e, color: SILHOUETTE }]), ...[...FIGHTER_TIERS.map((t) => t.color), BOSS_LOOKS.shadow.color].map((color) => ({ who: hero.id as string, color }))]));
-  const colors = ['#ffffff', '#ff2a5f', '#00f3ff'];
+  const colors = ['#ffffff', '#ff2a5f', '#00f3ff', SHIELD_COLOR];
   for (const band of ['sub', 'bass', 'high'] as FrequencyBand[]) for (const tier of [1, 2, 3] as EnemyTier[]) {
     const { color, accent } = ENEMY_STYLES[band][tier];
     colors.push(color, accent);

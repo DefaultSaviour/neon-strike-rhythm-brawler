@@ -13,6 +13,7 @@ import { knockedOverPose, LIMP_TIME, type DebrisPiece, type LooseItem } from '..
 import { enemyPoseFor } from '../game/customAnimation';
 import { getActiveAnimations } from '../game/animationLibrary';
 import { drawEnemyArt } from './enemyArt';
+import { SHIELD_COLOR } from '../game/toughEnemies';
 import { drawLimpEnemy, drawWholeEnemy, onEnemyHead } from './enemySprites';
 import { drawHeroLoosePart, forgetOthers, heroPicturesAllIn, heroStillLoading, SILHOUETTE } from './heroSprites';
 import { drawBackdropLayers } from './backdropArt';
@@ -967,20 +968,85 @@ function drawFullSizedEnemies(ctx: CanvasRenderingContext2D, engine: GameEngine,
         ctx.save();
         ctx.globalAlpha = 1 - t;
         if (enemy.bossAttack) drawBossFist(ctx, enemy, engine, true, 1 + t * 0.8);
-        else drawEnemyFigure(ctx, enemy, engine, { flash: true, grow: 1 + t * 0.18 });
+        else drawEnemyFigure(ctx, enemy, engine, { flash: true, grow: (enemy.tough ? TOUGH_GROW : 1) + t * 0.18 });
         ctx.restore();
       }
       continue;
     }
     if (Math.abs(enemy.x) > halfW + 120) continue;
-    const strength = enemyStrength(engine, enemy, enemy === nextLeft || enemy === nextRight);
+    let strength = enemyStrength(engine, enemy, enemy === nextLeft || enemy === nextRight);
     if (strength <= 0) continue;
+    // (seen early: the player must know that this one needs two hits)
+    if (enemy.tough) strength = Math.max(strength, 0.75 * Math.min(1, engine.songTime / 0.5));
     ctx.save();
     ctx.globalAlpha = strength;
     if (enemy.bossAttack) drawBossFist(ctx, enemy, engine, false);
-    else drawEnemyFigure(ctx, enemy, engine, {});
+    else drawEnemyFigure(ctx, enemy, engine, enemy.tough ? { grow: TOUGH_GROW } : {});
+    if (enemy.tough) {
+      const age = enemy.thrownAt !== undefined ? now - (enemy.deathTime ?? 0) : Infinity;
+      if (age < HIT_FLASH_MS) {
+        ctx.save();
+        ctx.globalAlpha = 1 - age / HIT_FLASH_MS;
+        drawEnemyFigure(ctx, enemy, engine, { flash: true, grow: TOUGH_GROW });
+        ctx.restore();
+      }
+      drawToughMarks(ctx, enemy);
+    }
     ctx.restore();
   }
+}
+
+const TOUGH_GROW = 1.18;
+
+/**
+ * A tough enemy (see toughEnemies.ts): a gold shield toward the player while it is up, and over its
+ * head one mark for each hit it still needs. Plain lines without glow, so it costs a phone nothing.
+ */
+function drawToughMarks(ctx: CanvasRenderingContext2D, enemy: Enemy) {
+  const toPlayer = enemy.lane === 'left' ? 1 : -1;
+  const shielded = enemy.thenAt !== undefined;
+  ctx.save();
+  ctx.translate(enemy.x, 0);
+  ctx.lineJoin = 'round';
+
+  if (shielded) {
+    ctx.save();
+    ctx.translate(toPlayer * 30, 4);
+    ctx.scale(toPlayer, 1);
+    ctx.beginPath();
+    ctx.moveTo(-7, -50);
+    ctx.quadraticCurveTo(15, -30, 15, 0);
+    ctx.quadraticCurveTo(15, 30, -7, 50);
+    ctx.quadraticCurveTo(3, 28, 3, 0);
+    ctx.quadraticCurveTo(3, -28, -7, -50);
+    ctx.closePath();
+    ctx.fillStyle = colorWithAlpha(SHIELD_COLOR, 0.35);
+    ctx.fill();
+    ctx.strokeStyle = colorWithAlpha(SHIELD_COLOR, 0.3);
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = SHIELD_COLOR;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const marks = shielded ? 2 : 1;
+  for (let i = 0; i < marks; i++) {
+    const x = (i - (marks - 1) / 2) * 18;
+    ctx.beginPath();
+    ctx.moveTo(x, -101);
+    ctx.lineTo(x + 7, -93);
+    ctx.lineTo(x, -85);
+    ctx.lineTo(x - 7, -93);
+    ctx.closePath();
+    ctx.fillStyle = SHIELD_COLOR;
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // THE END-OF-SONG BOSSES (see boss.ts): giant enemies throwing energy fists on the beat

@@ -1,4 +1,5 @@
 import type { HighScoreRecord, Track } from '../types/game';
+import { scoreId } from './hardMode';
 
 /**
  * The Records screen: the player's own bests (lifetime totals, and songs
@@ -13,16 +14,18 @@ export interface SongRecord {
   combo: number;
   grade: HighScoreRecord['grade'];
   cleared: boolean;
+  /** Its Hard mode, which has a best of its own */
+  hard?: boolean;
 }
 
-/** Every song played, with its title (songs no longer in the list are left out). */
+/** Every song played (its Hard mode too, on its own), with its title (songs no longer in the list are left out). */
 export function songRecords(highScores: Record<string, HighScoreRecord>, tracks: Track[]): SongRecord[] {
-  return tracks
-    .filter((t) => highScores[t.id])
-    .map((t) => {
-      const r = highScores[t.id];
-      return { trackId: t.id, title: t.title, score: r.highScore, combo: r.maxCombo, grade: r.grade, cleared: r.cleared };
-    });
+  return tracks.flatMap((t) =>
+    [false, true].flatMap((hard) => {
+      const r = highScores[scoreId(t.id, hard)];
+      return r ? [{ trackId: scoreId(t.id, hard), title: t.title, score: r.highScore, combo: r.maxCombo, grade: r.grade, cleared: r.cleared, ...(hard && { hard }) }] : [];
+    })
+  );
 }
 
 /** Songs ranked by best score, highest first. */

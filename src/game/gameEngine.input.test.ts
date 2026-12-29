@@ -18,7 +18,7 @@ function makeTrack(notes: Array<[number, 'left' | 'right']>): Track {
   return { id: 't', title: 't', artist: 'a', bpm: 150, difficulty: 'Hard', duration: 60, description: '', notes: beatNotes };
 }
 
-async function play(notes: Array<[number, 'left' | 'right']>, practice = false) {
+async function play(notes: Array<[number, 'left' | 'right']>, practice = false, hard = false) {
   const judgements: TimingJudgementType[] = [];
   let gameOver = false;
   let death: DeathReport | undefined;
@@ -31,7 +31,7 @@ async function play(notes: Array<[number, 'left' | 'right']>, practice = false) 
     onJudgement: (j) => judgements.push(j),
   });
   engine.settings.latencyOffsetMs = 0;
-  await engine.startSong(makeTrack(notes), practice);
+  await engine.startSong(makeTrack(notes), practice, hard);
   /** Advance the song clock to `t`, running frames like the real game loop. */
   const advanceTo = (t: number) => {
     while (clock < t) {
@@ -283,5 +283,62 @@ describe('the way he stands after a blow', () => {
     const [front, back, side] = lane === 'left' ? [now.rightFoot, now.leftFoot, -1] : [now.leftFoot, now.rightFoot, 1];
     expect(front.x * side).toBeCloseTo(idlePose.leftFoot.x, 0);
     expect(back.x * side).toBeCloseTo(idlePose.rightFoot.x, 0);
+  });
+});
+
+describe('shield enemies (Hard mode)', () => {
+  const beat = 60 / 150;
+  const notes = Array.from({ length: 40 }, (_, i) => [4 + i * beat, i % 2 ? 'right' : 'left'] as [number, 'left' | 'right']);
+  const start = (practice = false) => play(notes, practice, true);
+
+  it('need two hits, on the beats of the song, and each hit counts', async () => {
+    const g = await start();
+    const total = g.engine.scoreState.totalNotes;
+    expect(total).toBe(40);
+    const tough = g.engine.enemies.filter((e) => e.tough);
+    expect(tough.length).toBeGreaterThan(2);
+    const presses = g.engine.enemies.flatMap((e) => [e.targetTime, ...(e.thenAt ? [e.thenAt] : [])].map((t) => [t, e.lane] as const));
+    for (const [t, lane] of presses.sort((a, b) => a[0] - b[0])) g.press(t, lane);
+    expect(g.judgements).toEqual(Array(40).fill('PERFECT'));
+    expect(g.engine.scoreState.combo).toBe(40);
+    expect(g.engine.enemies.every((e) => e.defeated)).toBe(true);
+  });
+
+  it('get you when the second hit does not come', async () => {
+    const g = await start();
+    const first = g.engine.enemies.find((e) => e.tough)!;
+    for (const e of g.engine.enemies.filter((e) => e.targetTime <= first.targetTime)) g.press(e.targetTime, e.lane);
+    expect(first.defeated).toBe(false);
+    g.advanceTo(first.targetTime + 0.5);
+    expect(g.engine.isRunning).toBe(false);
+  });
+
+  it('say why when the second hit does not come', async () => {
+    const g = await start();
+    const first = g.engine.enemies.find((e) => e.tough)!;
+    for (const e of g.engine.enemies.filter((e) => e.targetTime <= first.targetTime)) {
+      g.advanceTo(e.targetTime);
+      // (a press comes between two frames)
+      clock += 0.012;
+      g.engine.handleInput(e.lane);
+    }
+    vi.useFakeTimers();
+    g.advanceTo(first.targetTime + 0.5);
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(g.death()?.reason).toMatch(/second hit/);
+  });
+
+  it('are only in Hard mode', async () => {
+    const g = await play(notes);
+    expect(g.engine.enemies.some((e) => e.tough)).toBe(false);
+    expect(g.engine.hard).toBe(false);
+  });
+
+  it('cost one hit when they get through in practice, and the song goes on', async () => {
+    const g = await start(true);
+    g.advanceTo(12);
+    expect(g.engine.isRunning).toBe(true);
+    expect(g.engine.scoreState.missCount).toBe(g.engine.enemies.filter((e) => e.defeated).length);
   });
 });

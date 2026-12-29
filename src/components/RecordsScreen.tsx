@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SHORT_MENU, useMedia } from './useMedia';
 import type { LifetimeStats } from '../game/heroUnlocks';
 import { byCombo, byScore, playTime, shortNumber, SongRecord } from '../game/records';
-import { ArcadeScreen, ArcadeSwitch, FitText, SlantButton } from './arcade/ui';
+import { ArcadeScreen, ArcadeSwitch, FitText, HardTag, SlantButton } from './arcade/ui';
 import { useDragScroll } from './arcade/dragScroll';
 
 /**
@@ -171,6 +171,7 @@ export const RecordsScreen: React.FC<RecordsScreenProps> = ({ stats, songs, onCl
                 <FitText className="arc-display" style={{ fontSize: top ? u(5.2) : u(4.2), flex: 1 }}>
                   {s.title}
                 </FitText>
+                {s.hard && <HardTag />}
                 <span className="arc-display shrink-0 text-center" style={{ fontSize: u(3.8), width: u(6), color: top ? '#9a9cab' : 'var(--muted)' }} aria-label={`Grade ${s.grade}`}>
                   {s.grade}
                 </span>

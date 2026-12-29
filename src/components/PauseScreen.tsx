@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { Track } from '../types/game';
 import { audioEngine } from '../audio/audioEngine';
 import { formatSongTime } from '../game/runProgress';
-import { FitText, SlantButton } from './arcade/ui';
+import { FitText, HardTag, SlantButton } from './arcade/ui';
 import { PipMeter } from './arcade/PipMeter';
 import { FullScreenButton } from './arcade/FullScreenButton';
 import { SHORT_MENU, useMedia } from './useMedia';
@@ -22,13 +22,14 @@ export const PauseScreen: React.FC<{
   /** How long the song plays (s) */
   length: number;
   practice: boolean;
+  hard: boolean;
   /** Music volume (0..1) */
   volume: number;
   onVolume: (volume: number) => void;
   onResume: () => void;
   onRestart: () => void;
   onQuit: () => void;
-}> = ({ track, length, practice, volume, onVolume, onResume, onRestart, onQuit }) => {
+}> = ({ track, length, practice, hard, volume, onVolume, onResume, onRestart, onQuit }) => {
   // The song is frozen while paused, so read where it stopped once
   const [at] = useState(() => audioEngine.getPlaybackTime());
   const short = useMedia(SHORT_MENU);
@@ -51,16 +52,22 @@ export const PauseScreen: React.FC<{
 
         {/* Kept to the left of the middle, so your fighter stays in view */}
         <div className="absolute inset-y-0 left-0 flex flex-col justify-center" style={{ width: 'var(--pause-w)', paddingLeft: u(7), paddingRight: u(2), gap: u(short ? 2 : 2.4) }}>
-          {practice && !short && (
-            <div className="arc-in-left" style={delay(0)}>
-              <span className="arc-tag">PRACTICE</span>
+          {(practice || hard) && !short && (
+            <div className="arc-in-left flex" style={{ ...delay(0), gap: u(1.4) }}>
+              {hard && <HardTag />}
+              {practice && <span className="arc-tag">PRACTICE</span>}
             </div>
           )}
           <div className="flex items-center justify-between" style={{ gap: u(2) }}>
             <div className="arc-display arc-split arc-stamp" style={{ fontSize: u(short ? 13 : 19), transformOrigin: 'left center', ['--tilt' as string]: '-4deg' }}>
               Paused
             </div>
-            {practice && short && <span className="arc-tag">PRACTICE</span>}
+            {(practice || hard) && short && (
+              <span className="flex flex-col items-end" style={{ gap: u(1) }}>
+                {hard && <HardTag />}
+                {practice && <span className="arc-tag">PRACTICE</span>}
+              </span>
+            )}
           </div>
 
           {track && (

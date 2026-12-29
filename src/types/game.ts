@@ -75,6 +75,13 @@ export interface Enemy {
   flight?: number;
   /** Boss fists: height above the straight fists' flight line (lobs) */
   lift?: number;
+  /** Hard mode: needs two hits (see toughEnemies.ts) */
+  tough?: boolean;
+  /** Tough: the beat of its second hit, while its shield is still up */
+  thenAt?: number;
+  /** Tough: when (song time) and where the first hit threw it back */
+  thrownAt?: number;
+  thrownFrom?: number;
 }
 
 export interface Particle {

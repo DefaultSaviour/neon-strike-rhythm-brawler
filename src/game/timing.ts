@@ -107,15 +107,16 @@ const ms = (sec: number) => `${Math.round(Math.abs(sec) * 1000)} ms`;
  * Explain why an enemy got through, from the player's recent presses.
  * Checks, in order: a press on the right side that was too early/late, a
  * press on the right side that hit a different enemy first, a press on the
- * wrong side, and finally no press at all.
+ * wrong side, and finally no press at all. `shieldBrokenAt`: a shield enemy that
+ * got the player after its first hit (only the presses after that hit were for the second).
  */
 export function explainDeath(
-  enemy: { name: string; lane: Lane; targetTime: number },
+  enemy: { name: string; lane: Lane; targetTime: number; shieldBrokenAt?: number },
   presses: readonly PressRecord[],
   oneButtonMode = false
 ): DeathReport {
   const near = presses.filter(
-    (p) => p.time >= enemy.targetTime - DEATH_LOOKBACK && p.time <= enemy.targetTime + BREACH_LATE_SEC
+    (p) => p.time >= enemy.targetTime - DEATH_LOOKBACK && !(enemy.shieldBrokenAt !== undefined && p.time <= enemy.shieldBrokenAt + 0.001) && p.time <= enemy.targetTime + BREACH_LATE_SEC
   );
   const closest = (list: PressRecord[]) =>
     list.reduce<PressRecord | null>(
@@ -143,5 +144,6 @@ export function explainDeath(
     return { ...base, reason: `You pressed ${sideName(wrongSide.lane)} ${when}. Wrong side.` };
   }
 
+  if (enemy.shieldBrokenAt !== undefined) return { ...base, reason: 'You broke its shield, but it needs a second hit when it comes back.' };
   return { ...base, reason: "You didn't press for it." };
 }
