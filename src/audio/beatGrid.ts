@@ -19,6 +19,8 @@ export interface BeatGrid {
   offset: number;
   /** 0..1: how strongly the notes agree with this grid (1 = perfectly on grid) */
   strength: number;
+  /** The time of every beat, for a song whose tempo drifts (one fixed tempo slides off it) */
+  beats?: readonly number[];
 }
 
 function alignment(times: readonly number[], beatSec: number): { strength: number; angle: number } {
@@ -62,7 +64,21 @@ export function fitBeatGrid(times: readonly number[], roughBpm: number, searchFr
 }
 
 /** Continuous beat counter: 0 at the grid offset, 1 a beat later, etc. */
-export function beatPosition(songTime: number, grid: Pick<BeatGrid, 'bpm' | 'offset'>): number {
+export function beatPosition(songTime: number, grid: Pick<BeatGrid, 'bpm' | 'offset' | 'beats'>): number {
+  const { beats } = grid;
+  if (beats && beats.length > 1) {
+    const last = beats.length - 1;
+    if (songTime <= beats[0]) return ((songTime - beats[0]) * grid.bpm) / 60;
+    if (songTime >= beats[last]) return last + ((songTime - beats[last]) * grid.bpm) / 60;
+    let lo = 0;
+    let hi = last;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (beats[mid] <= songTime) lo = mid;
+      else hi = mid;
+    }
+    return lo + (songTime - beats[lo]) / (beats[hi] - beats[lo]);
+  }
   return ((songTime - grid.offset) * grid.bpm) / 60;
 }
 
@@ -70,7 +86,7 @@ export function beatPosition(songTime: number, grid: Pick<BeatGrid, 'bpm' | 'off
  * Pulse that spikes to 1 exactly on each beat and decays before the next.
  * `sharpness` controls how quickly it fades (higher = snappier).
  */
-export function beatPulse(songTime: number, grid: Pick<BeatGrid, 'bpm' | 'offset'>, sharpness = 6): number {
+export function beatPulse(songTime: number, grid: Pick<BeatGrid, 'bpm' | 'offset' | 'beats'>, sharpness = 6): number {
   const pos = beatPosition(songTime, grid);
   const frac = pos - Math.floor(pos);
   return Math.exp(-frac * sharpness);

@@ -40,6 +40,8 @@ export interface Track {
   duration: number;
   description: string;
   notes: BeatNote[];
+  /** The time of every beat (see audio/realBeats.ts); not there when the song has no steady beat */
+  beats?: number[];
   isCustom?: boolean;
   audioBuffer?: AudioBuffer;
   audioUrl?: string;

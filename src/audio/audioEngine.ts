@@ -3,6 +3,8 @@ import { energyEnvelope, planPreview, PreviewPlan, previewBeatAt, PREVIEW_HOP_SE
 import { audioStorage } from '../utils/audioStorage';
 import { BeatGrid, gridForNotes, onEighthNote } from './beatGrid';
 import { gridFit, MIN_GRID_FIT, snapToBeats, trackBeatFrames } from './beatSnap';
+import { drumLagSec } from './drumLag';
+import { realBeats } from './realBeats';
 import { computeHeardSongTime } from './songClock';
 import { foldIntoOctave } from './hitTone';
 import { keyAndNotes, type Peak, tonesIn } from './songKey';
@@ -454,6 +456,7 @@ class AudioEngine {
         const result = this.analyzeAudioBuffer(buffer, undefined, track.isCustom ? undefined : track.bpm);
         track.bpm = result.bpm;
         track.notes = result.notes;
+        track.beats = result.beats;
       }
     })().finally(() => this.preparePromises.delete(track.id));
 
@@ -1055,7 +1058,7 @@ class AudioEngine {
     audioBuffer: AudioBuffer,
     progressCallback?: (progress: number) => void,
     bpmHint?: number
-  ): { bpm: number; notes: BeatNote[]; description: string } {
+  ): { bpm: number; notes: BeatNote[]; beats?: number[]; description: string } {
     const sr = audioBuffer.sampleRate;
     const duration = audioBuffer.duration;
     const ch0 = audioBuffer.getChannelData(0);
@@ -1446,7 +1449,8 @@ class AudioEngine {
     const slotsPerBeat = estimatedBpm <= SLOW_SONG_MAX_BPM ? 4 : 2;
     const rawTimes = lockedBeats.map((b) => b.time);
     // Only when the notes really follow that grid: a wrong tempo would drag them off the beat
-    if (gridFit(rawTimes, trackedBeats, slotsPerBeat) >= MIN_GRID_FIT) {
+    const onBeats = gridFit(rawTimes, trackedBeats, slotsPerBeat) >= MIN_GRID_FIT;
+    if (onBeats) {
       const snapped = snapToBeats(rawTimes, trackedBeats, slotsPerBeat);
       lockedBeats.forEach((b, i) => (b.time = Math.max(0, snapped.times[i])));
       const onGrid = lockedBeats.filter((_, i) => snapped.keep[i]);
@@ -1525,6 +1529,18 @@ class AudioEngine {
     // 7. Enemy variant tiers: where does each hit sit inside its band's Hz range?
     assignSpectralTiers(notes, mono, sr);
 
+    // 8. The song's real beats, and everything moved onto the click of the drum (see drumLag.ts)
+    const kickAt = (time: number) => {
+      const frame = Math.round(((time + LOW_BAND_DETECTOR_LAG_SEC) * srLow - win / 2) / hop);
+      let hardest = 0;
+      for (let f = Math.max(0, frame - 3); f <= Math.min(nFrames - 1, frame + 3); f++) hardest = Math.max(hardest, kickN[f]);
+      return hardest;
+    };
+    const times = notes.map((n) => n.time);
+    const late = drumLagSec(times, mono, sr);
+    const beats = onBeats ? realBeats(times, estimatedBpm, slotsPerBeat, kickAt).map((t) => t - late) : undefined;
+    for (const n of notes) n.time = Number(Math.max(0, n.time - late).toFixed(3));
+
     if (progressCallback) progressCallback(1.0);
 
     // Refine the coarse tempo (only accurate to ~±2 BPM) by lining notes up on a beat grid.
@@ -1534,6 +1550,7 @@ class AudioEngine {
     return {
       bpm: preciseBpm,
       notes,
+      beats,
       description: `${notes.length} dynamic bassline-locked beats (${Math.round(preciseBpm)} BPM · Adaptive Kick & Bass Tracker)`,
     };
   }
@@ -1549,7 +1566,7 @@ class AudioEngine {
     const audioBuffer = await this.ctx!.decodeAudioData(arrayBuffer.slice(0));
     if (progressCallback) progressCallback(0.5);
 
-    const { bpm, notes, description } = this.analyzeAudioBuffer(audioBuffer, progressCallback);
+    const { bpm, notes, beats, description } = this.analyzeAudioBuffer(audioBuffer, progressCallback);
 
     const trackTitle = file.name.replace(/\.[^/.]+$/, '') || 'Custom Track';
     const track: Track = {
@@ -1561,6 +1578,7 @@ class AudioEngine {
       duration: Math.round(audioBuffer.duration),
       description,
       notes,
+      beats,
       isCustom: true,
       audioBuffer,
     };
