@@ -6,7 +6,7 @@ import { formatSongTime, RunProgress } from '../game/runProgress';
 import type { HeroId } from '../game/heroes';
 import { SHORT_MENU, useMedia } from './useMedia';
 import { RunProgressBar } from './RunProgressBar';
-import { AdOffer, AdOfferButton, ArcadeScreen, SlantButton, useArcadeUnit } from './arcade/ui';
+import { AdOffer, AdOfferButton, ArcadeScreen, HardTag, SlantButton, useArcadeUnit } from './arcade/ui';
 
 /**
  * The results screen, arcade style, all on one screen (no scrolling, even
@@ -47,6 +47,12 @@ interface GameOverModalProps {
   /** A practice run (nothing was saved), and how many hits were taken */
   practice?: boolean;
   practiceHits?: number;
+  /** This was the song's Hard mode */
+  hard?: boolean;
+  /** This run beat the song for the first time, which opened its Hard mode */
+  openedHard?: boolean;
+  /** After beating the song: play its Hard mode */
+  onPlayHard?: () => void;
   /** After practice: play the same song for real (the main button then) */
   onPlayForReal?: () => void;
   /** After a real run: play the same song as practice (getting hit doesn't end it) */
@@ -89,6 +95,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   adOffer,
   practice = false,
   practiceHits = 0,
+  hard = false,
+  openedHard = false,
+  onPlayHard,
   onPlayForReal,
   onPractice,
   boss = null,
@@ -212,8 +221,10 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         <div className="flex items-end" style={{ gap: u(2.4), marginTop: u(0.6) }}>
           {!short && mark(17)}
           <div className={`flex items-start ${short ? '' : 'flex-col'}`} style={{ gap: u(0.8), paddingBottom: u(0.4) }}>
-            {firstScore && <span className="arc-tag">FIRST SCORE</span>}
+            {hard && <HardTag>HARD MODE</HardTag>}
+            {firstScore && !openedHard && <span className="arc-tag">FIRST SCORE</span>}
             {boss === 'ko' && <span className="arc-tag" style={{ background: 'var(--pink)', color: '#fff' }}>BOSS K.O.!</span>}
+            {openedHard && <span className="arc-tag">HARD MODE OPEN!</span>}
           </div>
         </div>
       </div>
@@ -330,7 +341,17 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           </>
         ) : (
           <>
-            {!practice && onPractice && (
+            {cleared && !hard && onPlayHard ? (
+              <SlantButton
+                variant={openedHard ? 'selected' : 'alt'}
+                onClick={onPlayHard}
+                className="flex-[1.3]"
+                style={{ padding: 0, height: u(12), fontSize: u(3.8) }}
+                title="The same song with shield enemies in it, which need two hits"
+              >
+                Hard mode
+              </SlantButton>
+            ) : !practice && onPractice && (
               <SlantButton
                 variant="alt"
                 onClick={onPractice}

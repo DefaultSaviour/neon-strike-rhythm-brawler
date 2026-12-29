@@ -32,6 +32,8 @@ import { compareScore, ScoreComparison } from './records';
 import { DEFAULT_ENEMY_MOTION, ENEMY_MOTION_STYLES, EnemyMotionStyle } from './enemyMotion';
 import { enemyPoseFor } from './customAnimation';
 import { getActiveAnimations } from './animationLibrary';
+import { scoreId, songBeaten } from './hardMode';
+import { breakShield, hitsIn, SHIELD_COLOR, thrownX, withTough } from './toughEnemies';
 import { progressStore } from '../platform/crazyGames';
 import { activeBackdrop, BACKDROP_ITEMS, BackdropItem, BackdropLayer, isBackdropUnlocked, nextBackdrop } from './backdrops';
 import { loadSeen, saveSeen, SeenKind, unlockKey, unseen } from './seenUnlocks';
@@ -308,6 +310,10 @@ export class GameEngine {
    * stats or unlocks, no best progress, no high score.
    */
   public practice = false;
+  /** Hard mode: shield enemies among the others, and scores of its own (see hardMode.ts) */
+  public hard = false;
+  /** This run beat the song for the first time, which opened its Hard mode */
+  public openedHard = false;
   /**
    * How this run's score compared with the song's best before it (for the
    * results screen's NEW RECORD), or null until a real run ends.
@@ -509,7 +515,7 @@ export class GameEngine {
     this.letGo = null;
   }
 
-  public async startSong(track: Track, practice = false) {
+  public async startSong(track: Track, practice = false, hard = false) {
     const session = ++this.songSession;
     this.forgetLoading(true);
     this.track = track;
@@ -518,6 +524,8 @@ export class GameEngine {
     this.songEndAt = Infinity;
     this.finishPending = false;
     this.practice = practice;
+    this.hard = hard;
+    this.openedHard = false;
     this.practiceHits = [];
     this.isRunning = false;
     this.enemies = [];
@@ -652,14 +660,15 @@ export class GameEngine {
         pitchHz: note.pitchHz,
       };
     }) as Enemy[];
-    this.scoreState.totalNotes = this.enemies.length;
+    if (this.hard) this.enemies = withTough(this.enemies, 60 / this.beatGrid.bpm);
+    this.scoreState.totalNotes = hitsIn(this.enemies);
 
     // Dev ?boss: skip straight to a few seconds before the boss arrives.
     let startAt = 0;
     if (BOSS_TEST && bossPlan) {
       startAt = Math.max(0, bossPlan.start - this.fistFlight - 3);
       this.enemies = this.enemies.filter((e) => e.targetTime > startAt + this.approachDuration);
-      this.scoreState.totalNotes = this.enemies.length;
+      this.scoreState.totalNotes = hitsIn(this.enemies);
     }
 
     // Which fists are the last ones (the killing blows): each side's, and the very last
@@ -778,7 +787,10 @@ export class GameEngine {
 
   private hitEnemy(enemy: Enemy, offsetSec: number, lane: Lane) {
     const judgement = judgeOffset(offsetSec);
-    enemy.defeated = true;
+    const shieldHit = enemy.thenAt !== undefined;
+    // (at the moment of the press, which is a little after the last frame)
+    if (shieldHit) breakShield(enemy, enemy.targetTime + offsetSec);
+    else enemy.defeated = true;
     enemy.deathTime = performance.now();
     this.hitOffsets.push(offsetSec);
 
@@ -856,7 +868,11 @@ export class GameEngine {
 
     if (enemy.bossAttack) {
       this.returnFist(enemy, judgement, this.damageBoss(enemy.lane, enemy.targetTime));
-    } else this.spawnEnemyDebrisExplosion(enemy, judgement);
+    } else if (shieldHit) this.shatterShield(enemy);
+    else {
+      this.spawnEnemyDebrisExplosion(enemy, judgement);
+      if (enemy.tough) this.screenShake *= 2.2;
+    }
     this.spawnHitParticles(enemy.x, -22, lane, judgement, enemy.color);
 
     const remaining = this.enemies.filter((e) => !e.defeated);
@@ -866,6 +882,27 @@ export class GameEngine {
       setTimeout(() => {
         if (session === this.songSession) this.finishSong(true);
       }, 600);
+    }
+  }
+
+  /** A tough enemy's shield breaks: a ring of light and gold splinters, thrown the way it flies. */
+  private shatterShield(enemy: Enemy) {
+    const side = enemy.lane === 'left' ? -1 : 1;
+    const x = enemy.x - side * 24;
+    this.particles.push({ x, y: 0, vx: 0, vy: 0, color: SHIELD_COLOR, size: 10, alpha: 1, life: 0, maxLife: 0.3, sparkType: 'ring' });
+    for (let i = 0; i < (this.limits.simple ? 8 : 18); i++) {
+      this.particles.push({
+        x,
+        y: -45 + Math.random() * 90,
+        vx: side * (120 + Math.random() * 320),
+        vy: -260 + Math.random() * 300,
+        color: i % 3 ? SHIELD_COLOR : '#ffffff',
+        size: 2.5 + Math.random() * 3,
+        alpha: 1,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.25,
+        sparkType: 'line',
+      });
     }
   }
 
@@ -1179,6 +1216,8 @@ export class GameEngine {
         const at = fistPath(this.boss.plan.kind, enemy.bossMove, enemy.lane, this.hitLineOffset, t);
         enemy.x = at.x;
         enemy.lift = at.lift;
+      } else if (enemy.thrownAt !== undefined) {
+        enemy.x = thrownX(enemy, effectiveTime, this.hitLineOffset);
       } else {
         const hitX = enemy.lane === 'left' ? -this.hitLineOffset : this.hitLineOffset;
         // Every screen: the same speed, reaching SPAWN_DISTANCE one approach before the beat. Before
@@ -1381,6 +1420,7 @@ export class GameEngine {
         name: killer.bossAttack ? 'boss fist' : getEnemyStyle(killer.band, killer.tier).name,
         lane: killer.lane,
         targetTime: killer.targetTime,
+        shieldBrokenAt: killer.thrownAt,
       },
       this.recentPresses,
       this.settings.oneButtonMode
@@ -1424,9 +1464,11 @@ export class GameEngine {
   private recordProgress(cleared: boolean) {
     if (!this.track || this.lastRun) return;
     const duration = this.songLength;
+    const id = scoreId(this.track.id, this.hard);
+    if (cleared && !this.hard && !this.practice && !BOSS_TEST) this.openedHard = !songBeaten(id, progressStore());
     this.lastRun = this.practice || BOSS_TEST
-      ? practiceRunProgress(this.track.id, this.songTime, duration, cleared, this.practiceHits, progressStore())
-      : recordRunProgress(this.track.id, this.songTime, duration, cleared, progressStore());
+      ? practiceRunProgress(id, this.songTime, duration, cleared, this.practiceHits, progressStore())
+      : recordRunProgress(id, this.songTime, duration, cleared, progressStore());
   }
 
   private finishSong(cleared: boolean) {
@@ -1483,8 +1525,9 @@ export class GameEngine {
     else if (accuracy >= 70) grade = 'B';
     else if (accuracy >= 60) grade = 'C';
 
+    const id = scoreId(this.track.id, this.hard);
     const record: HighScoreRecord = {
-      trackId: this.track.id,
+      trackId: id,
       highScore: this.scoreState.score,
       maxCombo: this.scoreState.maxCombo,
       accuracy,
@@ -1496,19 +1539,24 @@ export class GameEngine {
     try {
       const key = `neon_strike_highscores_v1`;
       const current = JSON.parse(progressStore()?.getItem(key) || '{}');
-      const prevBest: HighScoreRecord | undefined = current[this.track.id];
+      const prevBest: HighScoreRecord | undefined = current[id];
       this.lastScore = compareScore(record.highScore, record.maxCombo, prevBest ?? null);
 
       if (!prevBest || record.highScore > prevBest.highScore) {
         // A new best run, keeping the song's best combo even if this run's was lower
-        current[this.track.id] = { ...record, maxCombo: Math.max(record.maxCombo, prevBest?.maxCombo ?? 0) };
+        current[id] = { ...record, maxCombo: Math.max(record.maxCombo, prevBest?.maxCombo ?? 0) };
         progressStore()?.setItem(key, JSON.stringify(current));
       } else if (record.maxCombo > prevBest.maxCombo) {
         // Not a better score, but a longer combo: the song's best combo is kept on its own
-        current[this.track.id] = { ...prevBest, maxCombo: record.maxCombo };
+        current[id] = { ...prevBest, maxCombo: record.maxCombo };
         progressStore()?.setItem(key, JSON.stringify(current));
       }
     } catch {}
+  }
+
+  /** Is this song's Hard mode open? (It opens when the song is beaten.) */
+  public isHardOpen(trackId: string): boolean {
+    return this.devUnlockAll || songBeaten(trackId, progressStore());
   }
 
   public getHighScore(trackId: string): HighScoreRecord | null {

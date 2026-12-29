@@ -71,6 +71,8 @@ export default function App() {
   });
   const [highScores, setHighScores] = useState<Record<string, HighScoreRecord>>({});
   const [showTrackSelect, setShowTrackSelect] = useState(false);
+  /** Songs are picked in their Hard mode (where it is open: see hardMode.ts) */
+  const [hardPicked, setHardPicked] = useState(false);
   const [showStudio, setShowStudio] = useState(false);
   /** A screen opened from the title menu */
   const [menuScreen, setMenuScreen] = useState<'unlocks' | 'records' | 'options' | null>(null);
@@ -202,8 +204,8 @@ export default function App() {
   );
 
   // Start playing a track
-  /** Start a song; `practice` plays it in practice mode (hits don't end it, nothing counts) */
-  const handleStartGame = useCallback((trackToPlay: Track = selectedTrack, practice = false) => {
+  /** Start a song; `practice` plays it in practice mode (hits don't end it, nothing counts), `hard` with shield enemies */
+  const handleStartGame = useCallback((trackToPlay: Track = selectedTrack, practice = false, hard = false) => {
     setSelectedTrack(trackToPlay);
     // Drop focus from the button that started the song, so game keys go to the game
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -211,15 +213,15 @@ export default function App() {
     setShowTrackSelect(false);
     setSongLoading(true);
     loadingStart();
-    engine.startSong(trackToPlay, practice).finally(() => {
+    engine.startSong(trackToPlay, practice, hard).finally(() => {
       loadingStop();
       setSongLoading(false);
     });
   }, [selectedTrack, engine]);
 
-  // Restart current track (a practice run restarts in practice)
+  // Restart current track (a practice run restarts in practice, a Hard one in Hard)
   const handleRestart = useCallback(() => {
-    handleStartGame(selectedTrack, engine.practice);
+    handleStartGame(selectedTrack, engine.practice, engine.hard);
   }, [handleStartGame, selectedTrack, engine]);
 
   // Strike input handler
@@ -629,6 +631,7 @@ export default function App() {
               oneButtonMode={audioSettings.oneButtonMode}
               onToggleOneButtonMode={handleToggleOneButtonMode}
               practice={engine.practice}
+              hard={engine.hard}
               teachTap={teachTap}
               onStrike={handleStrike}
               onOneButtonStrike={handleOneButtonStrike}
@@ -749,6 +752,7 @@ export default function App() {
           track={selectedTrack}
           length={engine.songLength}
           practice={engine.practice}
+          hard={engine.hard}
           volume={audioSettings.volume}
           onVolume={(volume) => handleUpdateSettings({ volume })}
           onResume={handleTogglePause}
@@ -774,8 +778,14 @@ export default function App() {
           heroId={engine.hero.id}
           practice={engine.practice}
           practiceHits={engine.practiceHits.length}
-          onPlayForReal={() => handleStartGame(selectedTrack, false)}
-          onPractice={() => handleStartGame(selectedTrack, true)}
+          onPlayForReal={() => handleStartGame(selectedTrack, false, engine.hard)}
+          onPractice={() => handleStartGame(selectedTrack, true, engine.hard)}
+          hard={engine.hard}
+          openedHard={engine.openedHard}
+          onPlayHard={() => {
+            setHardPicked(true);
+            handleStartGame(selectedTrack, false, true);
+          }}
           boss={engine.bossResult()}
           bossName={engine.boss ? bossName(engine.boss.plan.kind) : undefined}
           track={selectedTrack}
@@ -827,6 +837,9 @@ export default function App() {
           currentTrack={selectedTrack}
           highScores={highScores}
           customTracks={customTracks}
+          hard={hardPicked}
+          onHard={setHardPicked}
+          isHardOpen={(id) => engine.isHardOpen(id)}
           heroId={engine.hero.id}
           heroLabel={engine.hero.label}
           unlockedHeroes={UNLOCK_ORDER.filter((id) => engine.isHeroUnlocked(id))}
@@ -841,12 +854,12 @@ export default function App() {
           onPlayTrack={(t) => {
             setSelectedTrack(t);
             setShowTrackSelect(false);
-            handleStartGame(t);
+            handleStartGame(t, false, hardPicked && engine.isHardOpen(t.id));
           }}
           onPracticeTrack={(t) => {
             setSelectedTrack(t);
             setShowTrackSelect(false);
-            handleStartGame(t, true);
+            handleStartGame(t, true, hardPicked && engine.isHardOpen(t.id));
           }}
           onTrackAdded={handleTrackAdded}
           onTrackDeleted={handleTrackDeleted}

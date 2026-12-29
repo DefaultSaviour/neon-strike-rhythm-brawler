@@ -178,6 +178,13 @@ export const SlantButton: React.FC<SlantButtonProps> = ({ variant = 'dark', size
   </button>
 );
 
+/** Says that this is a song's Hard mode (see game/hardMode.ts) */
+export const HardTag: React.FC<{ children?: string }> = ({ children = 'HARD' }) => (
+  <span className="arc-tag shrink-0 whitespace-nowrap" style={{ background: 'var(--pink)', color: '#fff' }}>
+    {children}
+  </span>
+);
+
 /** What a rewarded ad would unlock now, for the pink offer button (results and song select) */
 export interface AdOffer {
   /** The unlock's name */

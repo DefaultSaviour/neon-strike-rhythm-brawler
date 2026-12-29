@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Track, HighScoreRecord } from '../types/game';
 import { PRELOADED_TRACKS, audioEngine } from '../audio/audioEngine';
+import { Lock } from 'lucide-react';
 import type { HeroId } from '../game/heroes';
+import { scoreId } from '../game/hardMode';
 import { AdOffer, AdOfferButton, ArcadeScreen, difficultyPips, FitText, HeroFigure, SlantButton } from './arcade/ui';
 import { SHORT_MENU, useMedia } from './useMedia';
 import { useDragScroll } from './arcade/dragScroll';
@@ -15,14 +17,22 @@ import { useDragScroll } from './arcade/dragScroll';
  * from the last strip. When an ad can unlock something, the pink offer
  * button sits right on top of Practice and FIGHT!, as on the results screen.
  *
+ * The picked song has a HARD button: the same song with shield enemies. It is
+ * locked until you have beaten the song. While it is on, the songs that are
+ * open in Hard show your best grade there.
+ *
  * Keys: Up / Down pick a song, Left / Right switch fighter, Enter or Space
- * fight, P practice, Escape back.
+ * fight, P practice, H Hard mode, Escape back.
  */
 
 interface SongSelectScreenProps {
   currentTrack: Track | null;
   highScores: Record<string, HighScoreRecord>;
   customTracks: Track[];
+  /** Hard mode is on (it counts for the songs that have it open) */
+  hard: boolean;
+  onHard: (on: boolean) => void;
+  isHardOpen: (trackId: string) => boolean;
   onSelectTrack: (track: Track) => void;
   onPlayTrack: (track: Track) => void;
   /** Play the song in practice mode: getting hit doesn't end it, and nothing counts */
@@ -45,6 +55,9 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
   currentTrack,
   highScores,
   customTracks,
+  hard,
+  onHard,
+  isHardOpen,
   onSelectTrack,
   onPlayTrack,
   onPracticeTrack,
@@ -66,6 +79,18 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const listRef = useRef<HTMLDivElement | null>(null);
   useDragScroll(listRef);
+
+  // Asked for Hard on a song that is still to be beaten: its row says how to open it, for a moment
+  const [lockedHint, setLockedHint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lockedHint) return;
+    const t = window.setTimeout(() => setLockedHint(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [lockedHint]);
+  const switchHard = () => {
+    if (isHardOpen(selected.id)) onHard(!hard);
+    else setLockedHint(selected.id);
+  };
 
   const heroIndex = Math.max(0, unlockedHeroes.indexOf(heroId));
   const switchHero = (step: number) => {
@@ -98,6 +123,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
       else if (e.code === 'ArrowLeft' || e.code === 'KeyA') switchHero(-1);
       else if (e.code === 'Enter' || e.code === 'Space') !e.repeat && onPlayTrack(selected);
       else if (e.code === 'KeyP') !e.repeat && onPracticeTrack(selected);
+      else if (e.code === 'KeyH') !e.repeat && switchHard();
       else if (e.code === 'Escape' || e.code === 'Backspace') onClose();
       else handled = false;
       if (handled) {
@@ -193,7 +219,10 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
         {tracks.map((t, i) => {
           const sel = t.id === selected.id;
           const pips = difficultyPips(t.difficulty);
-          const best = highScores[t.id];
+          const open = isHardOpen(t.id);
+          const inHard = hard && open;
+          const best = highScores[scoreId(t.id, inHard)];
+          const hint = sel && lockedHint === t.id;
           return (
             <button
               key={t.id}
@@ -224,8 +253,35 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
                 {String(i + 1).padStart(2, '0')}
               </span>
               <FitText className="arc-display" style={{ fontSize: sel ? u(5.8) : u(4.4), flex: 1 }}>
-                {t.title}
+                {hint ? 'Beat it to open Hard' : t.title}
               </FitText>
+              {sel && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={open ? 'Hard mode' : 'Hard mode: beat this song to open it'}
+                  aria-pressed={inHard}
+                  title={open ? 'Hard mode (H): shield enemies, which need two hits' : 'Beat this song to open its Hard mode'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    switchHard();
+                  }}
+                  className="arc-display shrink-0 flex items-center justify-center self-stretch"
+                  style={{
+                    gap: u(0.9),
+                    minWidth: 62,
+                    minHeight: 44,
+                    padding: `0 ${u(2.4)}`,
+                    fontSize: `max(14px, ${u(3.8)})`,
+                    transform: 'skewX(-14deg)',
+                    background: inHard ? 'var(--pink)' : open ? '#14141f' : '#d9dbe6',
+                    color: inHard || open ? '#fff' : '#6b6f86',
+                  }}
+                >
+                  {!open && <Lock aria-hidden="true" style={{ width: '0.8em', height: '0.8em', strokeWidth: 3 }} />}
+                  Hard
+                </span>
+              )}
               {t.isCustom && sel && (
                 <span
                   role="button"
@@ -251,7 +307,7 @@ export const SongSelectScreen: React.FC<SongSelectScreenProps> = ({
               <span className={`font-mono font-extrabold shrink-0 text-right whitespace-nowrap ${short ? 'hidden' : ''}`} style={{ fontSize: `max(11px, ${u(2.1)})`, width: `max(52px, ${u(11)})`, color: sel ? '#000' : 'var(--muted)' }}>
                 {Math.round(t.bpm)} BPM
               </span>
-              <span className="arc-display shrink-0 text-center" style={{ fontSize: u(4.2), width: u(7), color: best ? (sel ? 'var(--pink)' : '#fff') : sel ? '#9a9cab' : '#3c4363' }}>
+              <span className="arc-display shrink-0 text-center" style={{ fontSize: u(4.2), width: u(7), color: best ? (sel || inHard ? 'var(--pink)' : '#fff') : sel ? '#9a9cab' : '#3c4363' }}>
                 {best?.grade ?? '—'}
               </span>
             </button>
